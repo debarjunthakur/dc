@@ -94,12 +94,13 @@ if command -v python3 >/dev/null 2>&1 && python3 -c 'import pty' 2>/dev/null; th
   check "the editor still ran before the question" "code" "$(cut -d'|' -f1 "$LOG")"
   case $(pty 'dc code alpha; pwd' 'n') in *"Do you want that location opened in this shell session as well? [y/N]"*) ok "question text" ;; *) bad "question text" "missing" ;; esac
   check "--cd does not ask" "$FX/work/alpha" "$(pty 'dc --cd code alpha; pwd' | lastline)"
-  check "picker: choose 2" "$FX/other/gamma" "$(pty 'dc gamma; pwd' '2' | lastline)"
+  check "picker: choose 2 (shallower match is listed first)" "$FX/home/projects/gamma" "$(pty 'dc gamma; pwd' '2' | lastline)"
   check "picker: Enter cancels" "$FX/plain" "$(pty 'dc gamma; pwd' '' | lastline)"
   check "picker: invalid input cancels" "$FX/plain" "$(pty 'dc gamma; pwd' '9' | lastline)"
-  check "picker: Ctrl-C cancels" "$FX/plain" "$(pty 'dc gamma; pwd' $'\x03' | lastline)"
+  out=$(cd "$T/fx/plain" && python3 "$HERE/pty_run.py" "$SH" -i ". '$ROOT/shell/dc.sh'" "cd '$T/fx/plain'" "dc gamma" $'' 'echo "NOW=$(pwd)"' "exit" | tr -d '' | grep -a '^NOW=' | tail -1)
+  check "picker: Ctrl-C cancels, shell stays put" "NOW=$T/fx/plain" "$out"
   printf '#!/bin/sh\nhead -n 2 | tail -n 1\n' > "$T/bin/fzf"; chmod +x "$T/bin/fzf"
-  check "picker uses fzf when installed" "$FX/other/gamma" "$(pty 'dc gamma; pwd' | lastline)"
+  check "picker uses fzf when installed" "$FX/home/projects/gamma" "$(pty 'dc gamma; pwd' | lastline)"
   rm "$T/bin/fzf"
 else
   echo "  skipped: needs python3 with the pty module (Linux/macOS)"

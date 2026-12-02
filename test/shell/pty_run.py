@@ -1,6 +1,7 @@
 """Run a shell snippet under a pseudo-terminal and answer its prompts.
 
 usage: pty_run.py SHELL SNIPPET [ANSWER ...]
+With SNIPPET "-i" it starts an interactive shell and the ANSWERs are the lines typed into it.
 Each ANSWER is sent (followed by Enter, unless it is Ctrl-C) once the shell has been
 quiet for a moment, i.e. when it is waiting for input. Output is printed on exit.
 """
@@ -15,6 +16,9 @@ def main():
     shell, snippet, answers = sys.argv[1], sys.argv[2], sys.argv[3:]
     pid, fd = pty.fork()
     if pid == 0:
+        if snippet == "-i":
+            extra = ["-f"] if shell.endswith("zsh") else ["--norc", "--noprofile"]
+            os.execvp(shell, [shell, *extra, "-i"])
         os.execvp(shell, [shell, "-c", snippet])
     out = b""
     quiet_since = time.time()
