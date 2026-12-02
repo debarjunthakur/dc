@@ -130,14 +130,14 @@ dc() {
   done
 
   case $# in
-    0) command cd -- "$HOME"; return ;;
+    0) builtin cd -- "$HOME"; return ;;
     1)
-      if [ "$1" = cd ]; then command cd; return; fi
+      if [ "$1" = cd ]; then builtin cd; return; fi
       dir=$(_dc_resolve "$1") || return 1
-      command cd -- "$dir"; return ;;
+      builtin cd -- "$dir"; return ;;
   esac
 
-  if [ "$1" = cd ]; then shift; command cd "$@"; return; fi
+  if [ "$1" = cd ]; then shift; builtin cd "$@"; return; fi
   cmd=$1
   if ! cmdargs=$(_dc_command_args "$cmd"); then
     echo "dc: unknown command '$cmd'. Known commands: $(_dc_known_commands)" >&2
@@ -147,17 +147,17 @@ dc() {
   if [ $# -gt 2 ]; then echo "dc: too many arguments" >&2; _dc_usage; return 1; fi
   dir=$(_dc_resolve "$2") || return 1
 
-  ( command cd -- "$dir" && set -f && command "$cmd" $cmdargs )
+  ( builtin cd -- "$dir" && set -f && command "$cmd" $cmdargs )
   rc=$?
 
   case $mode in
-    cd) command cd -- "$dir" ;;
+    cd) builtin cd -- "$dir" ;;
     nocd) ;;
     *)
       if [ -t 0 ]; then
         printf 'Do you want that location opened in this shell session as well? [y/N] ' >&2
         IFS= read -r answer
-        case $answer in y|Y|yes|YES|Yes) command cd -- "$dir" ;; esac
+        case $answer in y|Y|yes|YES|Yes) builtin cd -- "$dir" ;; esac
       fi ;;
   esac
   return $rc
