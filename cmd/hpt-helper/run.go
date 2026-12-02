@@ -36,6 +36,7 @@ func cmdRun(args []string) error {
 		Commands:    config.Commands,
 		Exec:        launch.Run,
 		Ignore:      cmdIgnore,
+		Defaults:    config.DefaultsPath(),
 	}
 	a.Pick = func(title string, items []string) (int, bool) { return picker.Pick(os.Stdin, os.Stderr, title, items) }
 	if path := options["--error-file"]; path != "" {

@@ -147,7 +147,10 @@ if command -v python3 >/dev/null 2>&1 && python3 -c 'import pty' 2>/dev/null; th
   out=$(pty 'hpt gamma; echo; stty -a' 'raw:q')
   case $out in *"?1049h"*"?1000h"*"?1000l"*"?1049l"*) ok "picker: leaves the alternate screen and mouse mode" ;; *) bad "screen not restored" "$out" ;; esac
   case $out in *-icanon*|*" -echo "*) bad "terminal left in raw mode" "$out" ;; *) ok "picker: terminal back to normal" ;; esac
-  case $(pty 'x=$(hpt code gamma); printf "[%s]" "$x"' 'raw:\r' 'n') in *"[]"*) ok "picker draws on the terminal, never on captured stdout" ;; *) bad "picker wrote to stdout" ;; esac
+  case $(pty 'x=$(hpt code gamma); printf "[%s]" "$x"' 'raw:\r' 'n' 'n') in *"[]"*) ok "picker draws on the terminal, never on captured stdout" ;; *) bad "picker wrote to stdout" ;; esac
+  check "'every time? y' opens that folder without asking again" "$second" "$(pty 'hpt code gamma; hpt --cd code gamma; echo; pwd' 'raw:j\r' 'y' 'n' | lastline)"
+  case $(pty 'hpt --no-cd code gamma') in *"remembered; to choose again: hpt code gamma --no-default"*) ok "says it used the remembered folder" ;; *) bad "no remembered message" ;; esac
+  check "--no-default shows the list again" "$first" "$(pty 'hpt --cd code gamma --no-default; echo; pwd' 'raw:\r' 'n' | lastline)"
   out=$(cd "$T/fx/plain" && python3 "$HERE/pty_run.py" "$SH" -i ". '$ROOT/shell/hpt.sh'" "cd '$T/fx/plain'" "hpt gamma" $'\x03' 'echo "NOW=$(pwd)"' "exit" | tr -d '\r' | grep -ao 'NOW=/[^[:cntrl:]]*' | tail -1)
   check "picker: Ctrl-C cancels, shell stays put" "NOW=$T/fx/plain" "$out"
   printf '#!/bin/sh\necho fzf-was-run >> "%s"\n' "$LOG" > "$T/bin/fzf"; chmod +x "$T/bin/fzf"

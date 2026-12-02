@@ -334,7 +334,7 @@ do_uninstall() {
   done
   [ -e "$BIN_DIR/hpt-helper" ] && say "  - $BIN_DIR/hpt-helper"
   say "  - $DATA_DIR/hpt.sh"
-  say "Your roots/exclude/commands files stay where they are."
+  say "Your roots/exclude/commands/defaults files stay where they are."
   ask "Remove all of this? [y/N] " || { say "Nothing was changed."; exit 0; }
   if [ -x "$BIN_DIR/hpt-helper" ]; then "$BIN_DIR/hpt-helper" --uninstall --yes || say "  (hpt-helper could not remove everything; see above)"; fi
   for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.profile"; do remove_block "$f"; done

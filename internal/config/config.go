@@ -62,6 +62,12 @@ func unixConfigDir() string {
 // CachePath is the index cache file.
 func CachePath() string { return filepath.Join(DataDir(), "index.hpt") }
 
+// DefaultsPath holds the folders chosen for "hpt COMMAND NAME"; it is kept on uninstall.
+func DefaultsPath() string { return filepath.Join(SettingsDir(), "defaults") }
+
+// RecentPath holds the folders agents were last used in.
+func RecentPath() string { return filepath.Join(DataDir(), "recent") }
+
 // LogPath is the watcher log file.
 func LogPath() string { return filepath.Join(DataDir(), "watcher.log") }
 

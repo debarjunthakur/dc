@@ -333,7 +333,7 @@ function Uninstall-Hpt {
     foreach ($p in Get-ProfileFiles) { if ((Test-Path -LiteralPath $p) -and ((Get-Content -LiteralPath $p -Raw) -like "*$MarkBegin*")) { Say "  - the hpt lines in $p" } }
     Say "  - hpt-helper.exe, hpt-watcher.exe and hpt.ps1 in $InstallDir"
     Say "  - $InstallDir from your user PATH"
-    Say 'Your roots/exclude/commands files in ~\.hpt stay where they are.'
+    Say 'Your roots/exclude/commands/defaults files in ~\.hpt stay where they are.'
     if (-not (Ask 'Remove all of this? [y/N] ')) { Say 'Nothing was changed.'; return }
     if (Test-Path -LiteralPath $helper) { & $helper --uninstall --yes }
     foreach ($p in Get-ProfileFiles) { Remove-ProfileBlock $p }

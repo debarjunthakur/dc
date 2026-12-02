@@ -89,7 +89,7 @@ func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 // ownedFiles are the files hpt created in its data dir; settings files are never touched.
 func ownedFiles() []string {
 	var out []string
-	for _, n := range []string{"index.hpt", "index.hpt.tmp", "watcher.log", "hpt.sock", "hpt.sh", "hpt.ps1"} {
+	for _, n := range []string{"index.hpt", "index.hpt.tmp", "recent", "watcher.log", "hpt.sock", "hpt.sh", "hpt.ps1"} {
 		if p := filepath.Join(config.DataDir(), n); fileExists(p) {
 			out = append(out, p)
 		}
@@ -106,7 +106,7 @@ func cmdUninstall(args []string) error {
 	for _, f := range ownedFiles() {
 		fmt.Println("  -", f)
 	}
-	fmt.Println("Kept: your roots/exclude/commands files in", config.SettingsDir())
+	fmt.Println("Kept: your roots/exclude/commands/defaults files in", config.SettingsDir())
 	if !yes && !confirm("Continue? [y/N] ") {
 		fmt.Println("Nothing changed.")
 		return nil

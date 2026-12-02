@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/debarjunthakur/hpt/internal/config"
+	"github.com/debarjunthakur/hpt/internal/state"
 )
 
 type ran struct {
@@ -37,12 +38,13 @@ func newFixture(t *testing.T) *fixture {
 		os.MkdirAll(filepath.Join(root, d), 0o755)
 	}
 	f := &fixture{t: t, root: root}
+	defaults := filepath.Join(root, "defaults")
 	found := map[string][]string{
 		"alpha": {f.path("work", "alpha")},
 		"gamma": {f.path("home", "gamma"), f.path("other", "gamma")},
 	}
 	f.App = &App{
-		In: strings.NewReader(""), Err: &f.errText,
+		In: strings.NewReader(""), Err: &f.errText, Defaults: defaults,
 		Lookup: func(name string) []string { return found[name] },
 		Commands: func() ([]config.Command, error) {
 			return []config.Command{{Name: "code", Run: "code ."}, {Name: "claude", Run: "claude"}}, nil
@@ -142,7 +144,7 @@ func TestShellFollowsAfterCommand(t *testing.T) {
 
 func TestPickThenQuestionReadTheSameInput(t *testing.T) {
 	f := newFixture(t)
-	f.answers("1\ny\n")
+	f.answers("1\nn\ny\n") // the pick, "every time?", "open here too?"
 	f.check([]string{"code", "gamma"}, 0, f.path("home", "gamma"))
 }
 
@@ -177,6 +179,80 @@ func TestPathLike(t *testing.T) {
 	for _, n := range []string{"alpha", "my-project", "code", ".config", "~x"} {
 		if IsPath(n) {
 			t.Errorf("%q should be a name", n)
+		}
+	}
+}
+
+// pickAndRemember: choose the second gamma and answer the "every time?" question.
+func TestRememberChoice(t *testing.T) {
+	f := newFixture(t)
+	home, other := f.path("home", "gamma"), f.path("other", "gamma")
+
+	f.answers("2\ny\nn\n")
+	f.check([]string{"code", "gamma"}, 0, "")
+	f.says("Open this folder every time? [y/N] ")
+
+	// used without asking, and said so, whatever the case of the name
+	f.answers("n\n")
+	f.check([]string{"code", "GAMMA"}, 0, "")
+	f.says("hpt: opening " + other + " (remembered; to choose again: hpt code GAMMA --no-default)")
+	if got := f.runs[len(f.runs)-1].dir; got != other {
+		t.Errorf("ran in %s", got)
+	}
+	// also from scripts
+	f.Interactive = false
+	f.check([]string{"code", "gamma", "--cd"}, 0, other)
+
+	// the other command and plain "hpt NAME" still ask
+	f.answers("1\nn\nn\n")
+	f.check([]string{"claude", "gamma"}, 0, "")
+	f.says("Several folders match")
+	f.answers("1\n")
+	f.check([]string{"gamma"}, 0, home)
+	if strings.Contains(f.errText.String(), "every time") {
+		t.Error("plain hpt NAME never remembers")
+	}
+
+	// --no-default forgets, shows the list and runs the pick
+	for _, flag := range []string{"--no-default", "-no-default"} {
+		f.answers("1\nn\nn\n")
+		f.check([]string{"code", "gamma", flag}, 0, "")
+		f.says("Several folders match")
+		if got := f.runs[len(f.runs)-1].dir; got != home {
+			t.Errorf("ran in %s", got)
+		}
+		f.answers("n\n")
+		f.Interactive = false
+		f.check([]string{"code", "gamma"}, 1, "")
+		f.says("several folders match")
+	}
+}
+
+func TestRememberedFolderGone(t *testing.T) {
+	f := newFixture(t)
+	state.SetDefault(f.Defaults, "code", "gamma", f.path("gone"))
+
+	// a script is told the matches and nothing is changed
+	f.check([]string{"code", "gamma"}, 1, "")
+	if _, ok := state.Default(f.Defaults, "code", "gamma"); !ok {
+		t.Error("a non-interactive run must not change what is saved")
+	}
+	// at a prompt the entry is dropped and the list shown
+	f.answers("1\nn\nn\n")
+	f.check([]string{"code", "gamma"}, 0, "")
+	f.says("Several folders match")
+	if _, ok := state.Default(f.Defaults, "code", "gamma"); ok {
+		t.Error("the gone folder should be forgotten")
+	}
+}
+
+func TestNothingRememberedWithoutAPick(t *testing.T) {
+	f := newFixture(t)
+	for _, args := range [][]string{{"code", "alpha"}, {"code", "./later"}} {
+		f.answers("n\n")
+		f.check(args, 0, "")
+		if strings.Contains(f.errText.String(), "every time") {
+			t.Errorf("%v: one match or a path has nothing to remember", args)
 		}
 	}
 }

@@ -97,6 +97,11 @@ Every choice I made without asking, with the reason. Measurements come from this
 53. **Tools are found the way your shell finds them.** In Git Bash the helper asks `sh` first and lets it `cd` and run the tool, so extension-less scripts (`vi`, personal wrappers) keep winning over a Windows program of the same name. In PowerShell a `.ps1` on PATH is the fallback. PowerShell functions and aliases are no longer usable as commands: a command must be a program or script on PATH, as the README says.
 54. **A tool that cannot be started** exits 127 and does not ask about changing folder.
 
+## Remembered folders (0.3.0)
+
+61. **`defaults` in the settings folder**, one line per command and name (`command<TAB>name<TAB>path`, path last). Names are compared without case. It is asked only after a real choice among several folders at a prompt; a script uses a saved folder but never saves or drops one. A user who uninstalls keeps it.
+62. **State files are written under a lock file, then renamed into place,** so two shells neither lose each other's lines nor read half a file. A lock older than 2 s was left by a crash and is removed.
+
 ## Picker (0.3.0)
 
 55. **The picker is built in and `fzf` is no longer used**, so mouse, number keys and wording are the same on every machine.

@@ -115,6 +115,16 @@ hpt does not install these tools: the program must already be on your PATH. Term
 - A command word with no target is a folder name: `hpt claude` goes to a folder called `claude`. `cd` and `ignore` are reserved.
 - An unknown first word followed by a target is an error that lists the known commands.
 
+### Remembering your choice
+
+When several folders match `hpt COMMAND NAME` and you pick one, hpt asks:
+
+```text
+Open this folder every time? [y/N]
+```
+
+After `y`, `hpt code api` opens that folder straight away and says so. Each command and name has its own choice. `hpt code api --no-default` forgets it, shows the list again and runs your new pick. Nothing is asked or saved in scripts, and plain `hpt NAME` and paths are never remembered. If the saved folder disappears, you get the list again.
+
 ### The editor question
 
 `hpt code api` runs `code .` inside `api` as a child process, so your shell's folder does not change. When the command finishes, and only if the shell is interactive, you are asked:
@@ -153,6 +163,7 @@ Settings live in `~/.config/hpt/` (Windows: `%USERPROFILE%\.hpt\`). All files ar
 | `roots` | folders to index, one per line | your home folder |
 | `exclude` | extra folder names never indexed or entered (`hpt ignore` adds to it) | built in: `node_modules .git .cache .npm .Trash dist target` |
 | `commands` | your own commands for `hpt COMMAND TARGET`: `name` runs `name .`; `name=args` runs `name args` (may be empty). A line here wins over a built-in of the same name | built-ins from `_.json` |
+| `defaults` | the folders you chose with "Open this folder every time?"; written by hpt (command, name, folder) | - |
 
 Example `commands`, one per line: `idea` (runs `idea .`), `claude=--continue` (`hpt claude api` now runs `claude --continue`), `nano=-l`. After changing `roots`, run `hpt-helper service restart`.
 
