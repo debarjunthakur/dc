@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/debarjunthakur/dc/internal/config"
 	"github.com/debarjunthakur/dc/internal/ipc"
 )
 
@@ -23,6 +24,7 @@ Usage:
                                       print "name<TAB>path" for Tab completion
   dc-helper watch                     keep the index current (run by the service)
   dc-helper status                    show watcher and index state
+  dc-helper paths                     print the data and settings folders
   dc-helper init bash|zsh|powershell  print the shell integration script
   dc-helper service install|remove|restart|status
                                       manage the background watcher service
@@ -60,6 +62,9 @@ func run(args []string) error {
 		return cmdWatch()
 	case "status":
 		return cmdStatus()
+	case "paths": // used by the installers to find the data and settings folders
+		fmt.Println("data " + config.DataDir())
+		fmt.Println("settings " + config.SettingsDir())
 	case "address": // used by the PowerShell predictor to find the named pipe
 		fmt.Println(ipc.Address())
 	case "init":

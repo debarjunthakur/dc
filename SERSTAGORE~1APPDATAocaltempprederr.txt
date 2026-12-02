@@ -1,0 +1,6 @@
+Add-Type: C:\Users\tagorejeet\AppData\Local\Temp\dc_dbg.ps1:250
+Line |
+ 250 |  …            Add-Type -TypeDefinition $Event.MessageData.Source -ErrorA …
+     |                                        ~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Cannot bind argument to parameter 'TypeDefinition' because it is null.
+
