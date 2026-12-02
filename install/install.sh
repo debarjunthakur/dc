@@ -131,6 +131,8 @@ add_block() { # add_block FILE
 profile_files() {
   command -v bash >/dev/null 2>&1 && printf '%s\n' "$HOME/.bashrc"
   { command -v zsh >/dev/null 2>&1 || [ "$OS" = darwin ]; } && printf '%s\n' "$HOME/.zshrc"
+  # macOS Terminal starts bash as a login shell, which reads .bash_profile rather than .bashrc
+  { [ "$OS" = darwin ] && [ -f "$HOME/.bash_profile" ]; } && printf '%s\n' "$HOME/.bash_profile"
   return 0
 }
 
