@@ -87,3 +87,12 @@ func TestByDepthPutsShallowFoldersFirst(t *testing.T) {
 		t.Fatalf("byDepth = %v, want %v", got, want)
 	}
 }
+
+func TestExcludedUnderADriveOrFilesystemRoot(t *testing.T) {
+	ex := map[string]bool{"appdata": true}
+	for root, path := range map[string]string{`D:\`: `D:\x\AppData\y`, "/": "/x/AppData"} {
+		if !Excluded(path, []string{root}, ex) {
+			t.Errorf("%s under root %s should be excluded", path, root)
+		}
+	}
+}

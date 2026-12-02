@@ -164,6 +164,17 @@ Describe 'dc.ps1' {
         }
     }
 
+    Describe 'ignore' {
+        It 'dc ignore NAME... drops the folders and does not move' {
+            New-Item -ItemType Directory -Path (Join-Path $script:fx 'junk\inside'), (Join-Path $script:fx 'trash2') -Force | Out-Null
+            & $env:DC_HELPER scan | Out-Null
+            dc ignore JUNK trash2 | Out-Null
+            Get-Content (Join-Path $env:DC_CONFIG_DIR 'exclude') | Should -Be 'JUNK', 'trash2'
+            & $env:DC_HELPER query inside | Should -BeNullOrEmpty
+            Here | Should -Be (Join-Path $script:fx 'plain')
+        }
+    }
+
     Describe 'Tab completion' {
         It 'completes folder names from the index' {
             $m = (TabExpansion2 'dc al' 5).CompletionMatches.CompletionText

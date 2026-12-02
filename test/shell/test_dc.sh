@@ -89,6 +89,14 @@ in_shell 'dc nano alpha' >/dev/null
 check "commands file can override arguments" "nano|$(cd "$T/fx/work/alpha" && pwd)|-l" "$(cat "$LOG")"
 rm "$T/config/commands"
 
+echo "== $SH: ignore =="
+mkdir -p "$T/fx/junk/inside"
+"$DC_HELPER" scan >/dev/null
+in_shell 'dc ignore JUNK' >/dev/null
+check "dc ignore NAME adds to the exclude file" "JUNK" "$(cat "$T/config/exclude")"
+check "dc ignore NAME drops the folder and its contents" "" "$("$DC_HELPER" query inside)"
+check "dc ignore with a path fails" "1" "$(in_shell 'dc ignore a/b >/dev/null 2>&1; echo $?' | tail -1)"
+
 echo "== $SH: interactive (pty) =="
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import pty' 2>/dev/null; then
   pty() { : > "$LOG"; (cd "$T/fx/plain" && python3 "$HERE/pty_run.py" "$SH" ". '$ROOT/shell/dc.sh'; $1" "${@:2}"); }

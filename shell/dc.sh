@@ -1,6 +1,7 @@
 # dc - directory commander (bash and zsh). Source this file from your profile.
 #   dc NAME            go to the folder called NAME
 #   dc COMMAND TARGET  run COMMAND (code, nano, vi, or any in the commands file) in TARGET
+#   dc ignore NAME     never index folders called NAME
 #   dc PATH            same as cd PATH (dc .., dc -, dc ~/x; "dc cd PATH" also works)
 # It is a shell function because only the shell itself can change its own directory.
 
@@ -41,7 +42,7 @@ _dc_command_args() {
 }
 
 _dc_known_commands() {
-  printf 'cd code nano vi'
+  printf 'cd code nano vi ignore'
   local line file
   file=$(_dc_settings_dir)/commands
   [ -r "$file" ] || return 0
@@ -108,6 +109,7 @@ _dc_usage() {
 usage: dc                      go to the home folder
        dc NAME                 go to the folder called NAME (picker when several match)
        dc COMMAND TARGET       run COMMAND (code, nano, vi, or from the commands file) in TARGET
+       dc ignore NAME...       never index folders called NAME (dc ignore AppData)
        dc PATH                 same as cd PATH (dc .., dc ../.., dc ~, dc -, dc /abs/path)
        dc cd PATH              the same, spelled out
 flags: --cd     always change this shell to the folder after COMMAND, no question
@@ -141,6 +143,7 @@ dc() {
   esac
 
   if [ "$1" = cd ]; then shift; builtin cd "$@"; return; fi
+  if [ "$1" = ignore ]; then shift; _dc_helper ignore "$@"; return; fi
   cmd=$1
   if ! cmdargs=$(_dc_command_args "$cmd"); then
     echo "dc: unknown command '$cmd'. Known commands: $(_dc_known_commands)" >&2

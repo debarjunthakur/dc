@@ -1,7 +1,7 @@
 # Real Task Scheduler test: installs the "dc-watcher" logon task for the current user, checks that the
 # watcher it starts keeps the index current, then removes the task. No admin rights needed.
-# It temporarily sets DC_ROOTS and DC_DATA_DIR in your *user* environment so the task watches a small
-# temp folder instead of your home folder; both are removed again in the finally block.
+# It temporarily sets DC_ROOTS, DC_DATA_DIR and DC_CONFIG_DIR in your *user* environment so the task watches a small
+# temp folder instead of your home folder; all are removed again in the finally block.
 #   pwsh -File test/windows/service_test.ps1
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -23,6 +23,8 @@ if (Test-Task) { throw 'a dc-watcher task already exists; remove it first (dc-he
 $env:DC_ROOTS = $proj; $env:DC_DATA_DIR = $data
 [Environment]::SetEnvironmentVariable('DC_ROOTS', $proj, 'User')
 [Environment]::SetEnvironmentVariable('DC_DATA_DIR', $data, 'User')
+$env:DC_CONFIG_DIR = Join-Path $tmp 'config' # dc ignore writes here, not to the real settings
+[Environment]::SetEnvironmentVariable('DC_CONFIG_DIR', $env:DC_CONFIG_DIR, 'User')
 try {
     & $helper service install
     Check (Test-Task) 'task registered in Task Scheduler' ''
@@ -44,11 +46,18 @@ try {
     $p = Get-Process dc-watcher -ErrorAction SilentlyContinue | Select-Object -First 1
     Check ($p -and $p.MainWindowHandle -eq 0) 'watcher has no window' ''
     Check (Test-Path (Join-Path $data 'watcher.log')) 'watcher logs to a file' ''
+
+    & $helper ignore alpha
+    $deadline = (Get-Date).AddSeconds(15)
+    while (-not (& $helper service status | Select-String 'answering: True') -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+    Check ([bool](& $helper service status | Select-String 'answering: True')) 'dc ignore restarts the service watcher' ''
+    Check (-not (& $helper query alpha 2>$null)) 'ignored folder left the index' ''
 } finally {
     & $helper service remove
     Get-Process dc-watcher -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$tmp*" } | Stop-Process -Force -ErrorAction SilentlyContinue
     [Environment]::SetEnvironmentVariable('DC_ROOTS', $null, 'User')
     [Environment]::SetEnvironmentVariable('DC_DATA_DIR', $null, 'User')
+    [Environment]::SetEnvironmentVariable('DC_CONFIG_DIR', $null, 'User')
 }
 Check (-not (Test-Task)) 'task removed' ''
 Start-Sleep -Milliseconds 500

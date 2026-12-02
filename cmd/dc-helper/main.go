@@ -22,6 +22,7 @@ Usage:
                                       print matching folders, best first
   dc-helper complete [--limit N] PREFIX
                                       print "name<TAB>path" for Tab completion
+  dc-helper ignore NAME...            never index folders with these names
   dc-helper watch                     keep the index current (run by the service)
   dc-helper status                    show watcher and index state
   dc-helper paths                     print the data and settings folders
@@ -58,6 +59,8 @@ func run(args []string) error {
 		return cmdLookup("query", rest)
 	case "complete":
 		return cmdLookup("complete", rest)
+	case "ignore":
+		return cmdIgnore(rest)
 	case "watch":
 		return cmdWatch()
 	case "status":

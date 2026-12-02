@@ -22,6 +22,8 @@ Every choice I made without asking, with the reason. Measurements come from this
 13. **Limits:** `query` prints at most 50 folders, `complete` at most 200 (`--limit` changes it).
 14. **If the cache is missing or was built from other roots,** any `query` scans and saves it first. A fresh manual install therefore works before anyone runs `dc-helper scan`.
 
+**`dc ignore NAME...`** appends names to the same `exclude` file, so there is one list and one matching rule (whole folder name, any depth). Paths are refused rather than half-supported. The cache is pruned in place instead of rescanned, so it is instant; a running watcher is stopped first (it would save its old index back) and restarted through the service. A lone `dc ignore` stays a folder name, like `dc code`. A custom command named `ignore` is shadowed.
+
 ## Watcher (`internal/watch`, `internal/ipc`)
 
 15. **One idempotent rule for every event:** for a changed path, if it is a folder, rescan its subtree and replace that subtree in the index; if it no longer exists and is in the index, drop it and everything below it; if it is a file, ignore it. Rename is just a delete plus a create. Paths nested under another path in the same batch are dropped (`prune`), so copying a 50,000-folder tree is one rescan. A new folder is watched before it is scanned, so nothing created in between is missed.

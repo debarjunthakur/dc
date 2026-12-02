@@ -1,6 +1,7 @@
 # dc - directory commander (PowerShell 5.1 and 7+). Dot-source this file from your profile.
 #   dc NAME            go to the folder called NAME
 #   dc COMMAND TARGET  run COMMAND (code, nano, vi, or any in the commands file) in TARGET
+#   dc ignore NAME     never index folders called NAME
 #   dc PATH            same as Set-Location PATH (dc .., dc -, dc ~/x; "dc cd PATH" also works)
 # It is a function because only the shell itself can change its own directory.
 
@@ -82,6 +83,7 @@ function Show-DcUsage {
 usage: dc                      go to the home folder
        dc NAME                 go to the folder called NAME (picker when several match)
        dc COMMAND TARGET       run COMMAND (code, nano, vi, or from the commands file) in TARGET
+       dc ignore NAME...       never index folders called NAME (dc ignore AppData)
        dc PATH                 same as Set-Location PATH (dc .., dc ../.., dc ~, dc -, dc C:\x)
        dc cd PATH              the same, spelled out
 flags: --cd     always change this shell to the folder after COMMAND, no question
@@ -114,10 +116,12 @@ function dc {
         return
     }
 
+    if ($rest[0] -eq 'ignore') { & (Get-DcHelper) ignore $rest[1..($rest.Count - 1)]; return }
+
     $cmds = Get-DcCommands
     $name = $rest[0]
     if (-not $cmds.Contains($name)) {
-        Write-Error "dc: unknown command '$name'. Known commands: cd $($cmds.Keys -join ' ')`n    Add more to $(Join-Path (Get-DcSettingsDir) 'commands'), or use: dc NAME"
+        Write-Error "dc: unknown command '$name'. Known commands: cd $($cmds.Keys -join ' ') ignore`n    Add more to $(Join-Path (Get-DcSettingsDir) 'commands'), or use: dc NAME"
         return
     }
     if ($rest.Count -gt 2) { Write-Error 'dc: too many arguments'; Show-DcUsage; return }
@@ -162,7 +166,7 @@ Register-ArgumentCompleter -CommandName dc -ScriptBlock {
         return
     }
     if ($index -eq 1) {
-        (@('cd') + (Get-DcCommands).Keys) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { & $makeResult $_ 'command' }
+        (@('cd', 'ignore') + (Get-DcCommands).Keys) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { & $makeResult $_ 'command' }
     }
     $seen = @{}
     & (Get-DcHelper) complete $wordToComplete 2>$null | ForEach-Object {

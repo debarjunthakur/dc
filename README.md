@@ -6,6 +6,7 @@ Jump to any project folder by name, or run an editor on it, from any shell on Wi
 dc api                 # go to the folder called "api" (picker if several)
 dc code api            # open it in VS Code, then ask whether this shell should go there too
 dc nano .              # run nano in the current folder
+dc ignore AppData      # never index folders called AppData again
 dc ..                  # same as cd .. (also dc ../.., dc ~, dc -, dc /any/path)
 ```
 
@@ -57,6 +58,7 @@ Check a download yourself with `sha256sum -c checksums.txt` (macOS: `shasum -a 2
 | `dc` | go to your home folder |
 | `dc NAME` | go to the folder called `NAME`. One match: immediate. Several: a numbered picker (`fzf` if installed). Enter or Ctrl-C cancels and changes nothing. |
 | `dc COMMAND TARGET` | run `COMMAND` in `TARGET` as a child process; your shell stays where it is (see below) |
+| `dc ignore NAME...` | never index folders called `NAME` again (see [Ignoring folders](#ignoring-folders)) |
 | `dc PATH` | exactly like `cd PATH`: `dc ..`, `dc ../..`, `dc ~`, `dc -` (previous folder), `dc /abs/path`. In bash and zsh also `dc -P PATH` and `dc -L PATH`. (The older spelling `dc cd PATH` still works.) |
 | `dc --help` | usage |
 
@@ -77,6 +79,16 @@ Do you want that location opened in this shell session as well? [y/N]
 - `--cd` - always change the shell's folder afterwards: `dc --cd code api`
 - `--no-cd` - never change it: `dc code api --no-cd`
 
+### Ignoring folders
+
+```sh
+dc ignore AppData                 # several at once: dc ignore build "My Backups"
+```
+
+Every folder with that name, anywhere under your roots, and everything inside it, leaves the index at once and is never indexed again. The whole folder name must match, ignoring case (`dc ignore AppData` keeps `appdata-notes`). It takes names, not paths. The names are added to the `exclude` file (see Configuration), and a running watcher is restarted to pick them up. To undo, delete the line from that file, then run `dc-helper service restart` and `dc-helper scan`.
+
+`dc ignore` with nothing after it means "go to the folder called ignore"; `dc-helper ignore` prints where the list is.
+
 ### Tab completion and suggestions
 
 - **bash, zsh:** Tab completes folder names and command names; after `cd` or for path-like words it completes directories.
@@ -90,7 +102,7 @@ Settings live in `~/.config/dc/` (Windows: `%USERPROFILE%\.dc\`). All files are 
 |---|---|---|
 | `DC_ROOTS` | folders to index, colon-separated (Windows: semicolon); overrides `roots` | - |
 | `roots` | folders to index, one per line | your home folder |
-| `exclude` | extra folder names never indexed or entered | built in: `node_modules .git .cache .npm .Trash dist target` |
+| `exclude` | extra folder names never indexed or entered (`dc ignore` adds to it) | built in: `node_modules .git .cache .npm .Trash dist target` |
 | `commands` | extra commands for `dc COMMAND TARGET`: `name` runs `name .`; `name=args` runs `name args` (may be empty) | - |
 
 Example `commands`: `idea` / `subl=.` / `nano=-l`. After changing `roots`, run `dc-helper service restart`.
@@ -103,6 +115,7 @@ The index cache, watcher log and socket live in `%LOCALAPPDATA%\dc`, `~/Library/
 dc-helper scan                       rebuild the index now
 dc-helper query [--limit N] [--all] NAME
 dc-helper complete [--limit N] PREFIX    "name<TAB>path" lines
+dc-helper ignore NAME...             never index folders with these names
 dc-helper watch                      run the watcher in the foreground
 dc-helper status                     roots, cache, watcher state
 dc-helper service install|remove|restart|stop|status

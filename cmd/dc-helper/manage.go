@@ -78,6 +78,9 @@ func stopWatcher() error {
 	for i := 0; i < 50 && ipc.Running(); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
+	if ipc.Running() {
+		return fmt.Errorf("the watcher did not stop; try again")
+	}
 	return nil
 }
 

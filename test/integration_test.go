@@ -200,3 +200,45 @@ func TestCLIWithoutWatcherReadsCache(t *testing.T) {
 		t.Fatalf("after scan: %q", out)
 	}
 }
+
+func TestCLIIgnore(t *testing.T) {
+	exe := buildHelper(t)
+	root, settings := t.TempDir(), t.TempDir()
+	for _, d := range []string{"AppData/Local/inside", "work/appdata", "work/appdata-notes", "My Stuff/deep"} {
+		os.MkdirAll(filepath.Join(root, d), 0o755)
+	}
+	file := filepath.Join(settings, "exclude")
+	os.WriteFile(file, []byte("# mine\nbackups"), 0o644) // no trailing newline
+	env := append(os.Environ(), "DC_DATA_DIR="+shortDir(t), "DC_CONFIG_DIR="+settings, "DC_ROOTS="+root)
+	run := func(args ...string) (string, error) {
+		cmd := exec.Command(exe, args...)
+		cmd.Env = env
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	run("scan")
+	for _, bad := range [][]string{{}, {""}, {".."}, {"work/appdata"}, {`a\b`}, {"#x"}, {"a #b"}, {" a"}, {"ok", "bad/one"}} {
+		if _, err := run(append([]string{"ignore"}, bad...)...); err == nil {
+			t.Errorf("ignore %q should fail", bad)
+		}
+	}
+	if out, err := run("ignore", "APPDATA", "my stuff"); err != nil || !strings.Contains(out, "removed 6 folders") {
+		t.Fatalf("ignore: %q %v", out, err)
+	}
+	for _, gone := range []string{"appdata", "inside", "deep", "My Stuff"} {
+		if out, _ := run("query", gone); strings.HasSuffix(strings.ToLower(out), strings.ToLower(gone)) {
+			t.Errorf("%s still indexed: %q", gone, out)
+		}
+	}
+	if out, _ := run("query", "appdata-notes"); out != filepath.Join(root, "work", "appdata-notes") {
+		t.Errorf("a longer name must stay: %q", out)
+	}
+	run("ignore", "appdata") // again: no duplicate line
+	run("scan")
+	if out, _ := run("query", "inside"); out != "" {
+		t.Errorf("rescan indexed an ignored folder: %q", out)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "# mine\nbackups\nAPPDATA\nmy stuff\n" {
+		t.Errorf("exclude file = %q", b)
+	}
+}

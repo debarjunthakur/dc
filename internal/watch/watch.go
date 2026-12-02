@@ -54,6 +54,7 @@ func Debounce(in <-chan string, delay time.Duration, out chan<- []string) {
 // Excluded reports whether any folder name below its root in path is excluded.
 func Excluded(path string, roots []string, excludes map[string]bool) bool {
 	for _, r := range roots {
+		r = strings.TrimRight(r, `/\`) // a root such as D:\ or / already ends in a separator
 		if rest, ok := strings.CutPrefix(path, r); ok && (rest == "" || rest[0] == '/' || rest[0] == '\\') {
 			for _, name := range strings.FieldsFunc(rest, func(c rune) bool { return c == '/' || c == '\\' }) {
 				if !index.Indexable(name, excludes) {
