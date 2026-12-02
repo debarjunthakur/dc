@@ -11,11 +11,6 @@ function Get-HptHelper {
     return 'hpt-helper'
 }
 
-function Get-HptSettingsDir {
-    if ($env:HPT_CONFIG_DIR) { return $env:HPT_CONFIG_DIR }
-    return (Join-Path $HOME '.hpt')
-}
-
 # Commands come from hpt-helper: the built-in list (_.json) plus your commands file.
 # Maps each command name to its program followed by its arguments.
 function Get-HptCommands {
@@ -41,7 +36,7 @@ function Update-Hpt {
     finally { $env:HPT_INSTALL_DIR = $previous }
 }
 
-# Path-like targets are literal paths: no index lookup.
+# Path-like targets are literal paths: Set-Location handles them.
 function Test-HptPathLike([string]$Target) {
     return ($Target -in @('.', '..', '~')) -or $Target.StartsWith('~/') -or $Target.StartsWith('~\') -or
         $Target.StartsWith('/') -or $Target.StartsWith('\') -or $Target.Contains('/') -or $Target.Contains('\') -or
@@ -49,107 +44,6 @@ function Test-HptPathLike([string]$Target) {
 }
 
 function Test-HptInteractive { return -not [Console]::IsInputRedirected }
-function Read-HptAnswer([string]$Prompt) { Write-Host -NoNewline $Prompt; return [Console]::In.ReadLine() }
-
-# Several matches: fzf if installed, else a numbered list. Enter cancels (returns $null).
-function Select-HptMatch([string[]]$Matches_) {
-    if (-not (Test-HptInteractive)) {
-        Write-Error "hpt: several folders match; run interactively to choose:`n  $($Matches_ -join "`n  ")"
-        return $null
-    }
-    if (Get-Command fzf -CommandType Application -ErrorAction SilentlyContinue) {
-        $choice = $Matches_ | & fzf --height=40% --reverse --prompt='hpt> '
-        if ($choice) { return $choice }
-        return $null
-    }
-    for ($i = 0; $i -lt $Matches_.Count; $i++) { Write-Host ('{0,3}) {1}' -f ($i + 1), $Matches_[$i]) }
-    $answer = Read-HptAnswer "Pick 1-$($Matches_.Count) (Enter cancels): "
-    $n = 0
-    if ([int]::TryParse($answer, [ref]$n) -and $n -ge 1 -and $n -le $Matches_.Count) { return $Matches_[$n - 1] }
-    return $null
-}
-
-# Returns the folder for TARGET, or $null after writing an error.
-function Resolve-HptTarget([string]$Target) {
-    if (Test-HptPathLike $Target) {
-        $p = $Target
-        if ($p -eq '~') { $p = $HOME } elseif ($p.StartsWith('~/') -or $p.StartsWith('~\')) { $p = Join-Path $HOME $p.Substring(2) }
-        if (Test-Path -LiteralPath $p -PathType Container) { return (Resolve-Path -LiteralPath $p).ProviderPath }
-        Write-Error "hpt: no such folder: $Target"
-        return $null
-    }
-    $found = @(& (Get-HptHelper) query $Target 2>$null)
-    if ($LASTEXITCODE -ne 0 -or $found.Count -eq 0) {
-        Write-Error "hpt: no folder named '$Target' (new folders appear on their own while the watcher runs; otherwise run: hpt-helper scan)"
-        return $null
-    }
-    if ($found.Count -eq 1) { return $found[0] }
-    return (Select-HptMatch $found)
-}
-
-function Show-HptUsage {
-    Write-Host @'
-usage: hpt                      go to the home folder
-       hpt NAME                 go to the folder called NAME (picker when several match)
-       hpt COMMAND TARGET       run COMMAND in TARGET (code, claude, opencode, ...; list: hpt-helper commands)
-       hpt ignore NAME...       never index folders called NAME (hpt ignore AppData)
-       hpt PATH                 same as Set-Location PATH (hpt .., hpt ../.., hpt ~, hpt -, hpt C:\x)
-       hpt cd PATH              the same, spelled out
-       hpt --update             update hpt to the latest release
-flags: --cd     always change this shell to the folder after COMMAND, no question
-       --no-cd  never change this shell's folder after COMMAND, no question
-TARGET is a name from the index, or a path (., .., ../.., ~, anything with a slash).
-'@
-}
-
-function hpt {
-    $mode = ''
-    $rest = @()
-    foreach ($a in $args) {
-        if ($a -eq '--cd') { $mode = 'cd' }
-        elseif ($a -eq '--no-cd') { $mode = 'nocd' }
-        elseif ($a -eq '--help' -or $a -eq '-h') { Show-HptUsage; return }
-        elseif ($a -eq '--update') { Update-Hpt; return }
-        else { $rest += [string]$a }
-    }
-
-    if ($rest.Count -eq 0) { Set-Location -LiteralPath $HOME; return }
-    if ($rest.Count -eq 1) {
-        if ($rest[0] -eq 'cd') { Set-Location -LiteralPath $HOME; return }
-        if ($rest[0] -eq '-') { Set-Location -; return } # previous folder (PowerShell 6.2+)
-        $dir = Resolve-HptTarget $rest[0]
-        if ($dir) { Set-Location -LiteralPath $dir }
-        return
-    }
-    if ($rest[0] -eq 'cd') {
-        $p = Resolve-HptCdPath $rest[1..($rest.Count - 1)]
-        if ($p -eq '-') { Set-Location - } else { Set-Location -LiteralPath $p }
-        return
-    }
-
-    if ($rest[0] -eq 'ignore') { & (Get-HptHelper) ignore $rest[1..($rest.Count - 1)]; return }
-
-    $cmds = Get-HptCommands
-    $name = $rest[0]
-    if (-not $cmds.Contains($name)) {
-        Write-Error "hpt: unknown command '$name'. Known commands: cd ignore $($cmds.Keys -join ' ')`n    Add more to $(Join-Path (Get-HptSettingsDir) 'commands'), or use: hpt NAME"
-        return
-    }
-    if ($rest.Count -gt 2) { Write-Error 'hpt: too many arguments'; Show-HptUsage; return }
-    $dir = Resolve-HptTarget $rest[1]
-    if (-not $dir) { return }
-
-    $program = $cmds[$name][0]
-    $cmdArgs = @($cmds[$name] | Select-Object -Skip 1)
-    Push-Location -LiteralPath $dir
-    try { & $program @cmdArgs } finally { Pop-Location }
-
-    if ($mode -eq 'cd') { Set-Location -LiteralPath $dir }
-    elseif ($mode -ne 'nocd' -and (Test-HptInteractive) -and ((Get-Item -LiteralPath $dir).FullName -ne (Get-Location).ProviderPath)) {
-        $answer = Read-HptAnswer 'Do you want that location opened in this shell session as well? [y/N] '
-        if ($answer -match '^(y|yes)$') { Set-Location -LiteralPath $dir }
-    }
-}
 
 # hpt cd PATH: a literal path, like Set-Location. "-" goes back (PowerShell 6.2+).
 function Resolve-HptCdPath([string[]]$Parts) {
@@ -157,6 +51,53 @@ function Resolve-HptCdPath([string[]]$Parts) {
     if ($p -eq '~') { return $HOME }
     if ($p.StartsWith('~/') -or $p.StartsWith('~\')) { return (Join-Path $HOME $p.Substring(2)) }
     return $p
+}
+
+# Everything but plain cd is hpt-helper's job; it names a folder when this shell should go there.
+function Invoke-HptRun([string[]]$Arguments) {
+    # Windows PowerShell mangles "C:\My Dir\" on its way to a program
+    if ($PSVersionTable.PSVersion -lt [version]'7.3') {
+        $Arguments = @($Arguments | ForEach-Object { if ($_ -match '\s' -and $_.EndsWith('\')) { $_.TrimEnd('\') } else { $_ } })
+    }
+    $cdFile = [IO.Path]::GetTempFileName()
+    $errorFile = [IO.Path]::GetTempFileName()
+    try {
+        $tty = if (Test-HptInteractive) { '1' } else { '0' }
+        & (Get-HptHelper) run --cd-file $cdFile --error-file $errorFile --tty $tty @Arguments
+        $code = $LASTEXITCODE
+        $dir = [IO.File]::ReadAllText($cdFile).TrimEnd("`r", "`n")
+        $message = [IO.File]::ReadAllText($errorFile).TrimEnd("`r", "`n")
+        if ($dir) { Set-Location -LiteralPath $dir }
+        if ($message) { Write-Error $message }
+        $global:LASTEXITCODE = $code
+    } finally { Remove-Item -LiteralPath $cdFile, $errorFile -Force -ErrorAction SilentlyContinue }
+}
+
+function hpt {
+    $flags = @()
+    $rest = @()
+    foreach ($a in $args) {
+        if ($a -eq '--update') { Update-Hpt; return }
+        elseif ($a -eq '--cd' -or $a -eq '--no-cd') { $flags += [string]$a }
+        else { $rest += [string]$a }
+    }
+    if ($rest.Count -eq 0) { Set-Location -LiteralPath $HOME; return }
+    if ($rest[0] -eq 'cd') {
+        if ($rest.Count -eq 1) { Set-Location -LiteralPath $HOME; return }
+        $p = Resolve-HptCdPath $rest[1..($rest.Count - 1)]
+        if ($p -eq '-') { Set-Location - } else { Set-Location -LiteralPath $p }
+        return
+    }
+    if ($rest.Count -eq 1) {
+        if ($rest[0] -eq '-') { Set-Location -; return } # previous folder (PowerShell 6.2+)
+        if (Test-HptPathLike $rest[0]) {
+            $p = Resolve-HptCdPath $rest
+            if (Test-Path -LiteralPath $p -PathType Container) { Set-Location -LiteralPath (Resolve-Path -LiteralPath $p).ProviderPath }
+            else { Write-Error "hpt: no such folder: $($rest[0])" }
+            return
+        }
+    }
+    Invoke-HptRun ($flags + $rest)
 }
 
 # --- Tab completion ---------------------------------------------------------

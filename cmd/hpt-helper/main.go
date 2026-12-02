@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -38,6 +39,10 @@ Settings: HPT_ROOTS, the roots/exclude/commands files, and HPT_DATA_DIR are desc
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
+		var code exitCode
+		if errors.As(err, &code) {
+			os.Exit(int(code))
+		}
 		fmt.Fprintln(os.Stderr, "hpt-helper:", err)
 		os.Exit(1)
 	}
@@ -64,6 +69,8 @@ func run(args []string) error {
 		return cmdIgnore(rest)
 	case "commands":
 		return cmdCommands()
+	case "run": // what the shell function calls
+		return cmdRun(rest)
 	case "watch":
 		return cmdWatch()
 	case "status":

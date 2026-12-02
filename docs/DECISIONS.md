@@ -89,3 +89,10 @@ Every choice I made without asking, with the reason. Measurements come from this
 
 49. **`dc` became `hpt`, with no alias.** `dc` is also the Unix desk calculator, so a shim would keep shadowing it. Programs, variables (`HPT_*`), folders, service names, pipe and socket, cache file and profile markers all changed together.
 50. **Moving over is the installer's job.** A fresh install that finds `dc` (program, service, profile block or settings) lists it and asks separately, default no. It copies `roots`, `exclude` and `commands` without overwriting, installs hpt first, and only then removes the old service (through the old program's own `--uninstall`), profile block and binaries. Old settings files are kept. `--update` cannot cross the rename, so it says to run the installer.
+
+## One brain, thin shells (0.3.0)
+
+51. **`hpt-helper run --cd-file FILE <arguments>` does everything.** The shell functions only keep what must be the shell's own: changing folder (`hpt`, `hpt ..`, `hpt -`, `hpt PATH`, `hpt cd ...`, `-L`/`-P`), `--update` (Windows cannot replace a running program) and Tab completion. The helper writes a folder to FILE only when the shell should go there, and its exit status is the function's.
+52. **Two extra options before the user's arguments.** `--tty 0|1`: the shell says whether it is interactive, because under mintty the helper's input is a pipe even at a prompt. `--error-file`: PowerShell only, so hpt's errors stay PowerShell errors (`$?`, `-ErrorAction Stop`).
+53. **Tools are found the way your shell finds them.** In Git Bash the helper asks `sh` first and lets it `cd` and run the tool, so extension-less scripts (`vi`, personal wrappers) keep winning over a Windows program of the same name. In PowerShell a `.ps1` on PATH is the fallback. PowerShell functions and aliases are no longer usable as commands: a command must be a program or script on PATH, as the README says.
+54. **A tool that cannot be started** exits 127 and does not ask about changing folder.

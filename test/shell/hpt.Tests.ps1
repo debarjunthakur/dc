@@ -37,7 +37,16 @@ Describe 'hpt.ps1' {
         }
         $env:PATH = $bin + [IO.Path]::PathSeparator + $env:PATH
         $script:fx = (Get-Item $fx).FullName
-        . (Join-Path $root 'shell\hpt.ps1')
+        $script:source = Join-Path $root 'shell\hpt.ps1'
+        . $script:source
+
+        # Runs a command in a fresh PowerShell that believes it is interactive, with these lines typed
+        # on its input: hpt-helper asks its questions for real. Returns what was printed and where it ended.
+        function Invoke-Typed([string]$Command, [string[]]$Lines = @('')) {
+            $code = ". '$script:source'; function Test-HptInteractive { `$true }; Set-Location -LiteralPath '$(Join-Path $script:fx 'plain')'; $Command; 'HERE=' + (Get-Location).ProviderPath"
+            $text = (($Lines -join "`n") + "`n") | & (Get-Process -Id $PID).Path -NoProfile -Command $code 2>&1 | Out-String -Width 1000
+            return [pscustomobject]@{ Text = $text; Here = [regex]::Match($text, 'HERE=([^\r\n]*)').Groups[1].Value }
+        }
 
         # Runs hpt with errors turned into exceptions, so tests can assert on them.
         function Hpt-Strict { $ErrorActionPreference = 'Stop'; hpt @args }
@@ -54,7 +63,6 @@ Describe 'hpt.ps1' {
         Set-Location -LiteralPath (Join-Path $script:fx 'plain')
         Set-Content -Path $script:log -Value '' -NoNewline
         Mock Test-HptInteractive { $false }
-        Mock Read-HptAnswer { throw 'must not ask' }
     }
 
     Describe 'target resolution' {
@@ -87,22 +95,13 @@ Describe 'hpt.ps1' {
     Describe 'several matches' {
         It 'non-interactive: error, no move' { { Hpt-Strict gamma } | Should -Throw; Here | Should -Be (Join-Path $script:fx 'plain') }
         It 'picker: choosing 2 goes to the second match' {
-            Mock Test-HptInteractive { $true }
-            Mock Read-HptAnswer { '2' }
-            hpt gamma
-            Here | Should -Be (Join-Path $script:fx 'home\projects\gamma')
+            (Invoke-Typed 'hpt gamma' '2').Here | Should -Be (Join-Path $script:fx 'home\projects\gamma')
         }
         It 'picker: Enter cancels with no change' {
-            Mock Test-HptInteractive { $true }
-            Mock Read-HptAnswer { '' }
-            hpt gamma
-            Here | Should -Be (Join-Path $script:fx 'plain')
+            (Invoke-Typed 'hpt gamma' '').Here | Should -Be (Join-Path $script:fx 'plain')
         }
         It 'picker: invalid input cancels' {
-            Mock Test-HptInteractive { $true }
-            Mock Read-HptAnswer { '9' }
-            hpt gamma
-            Here | Should -Be (Join-Path $script:fx 'plain')
+            (Invoke-Typed 'hpt gamma' '9').Here | Should -Be (Join-Path $script:fx 'plain')
         }
     }
 
@@ -111,7 +110,6 @@ Describe 'hpt.ps1' {
             hpt code alpha
             Ran | Should -Be ("code|" + (Join-Path $script:fx 'work\alpha') + "|.")
             Here | Should -Be (Join-Path $script:fx 'plain')
-            Should -Invoke Read-HptAnswer -Times 0
         }
         It 'hpt nano . / hpt vi . / hpt code . run in the current folder' {
             hpt nano .; (Ran) | Should -Be ("nano|" + (Join-Path $script:fx 'plain') + "|")
@@ -125,35 +123,26 @@ Describe 'hpt.ps1' {
             Ran | Should -Be ("$c|" + (Join-Path $script:fx 'work\alpha') + "|")
         }
         It 'asks after the command when interactive: y goes there' {
-            Mock Test-HptInteractive { $true }
-            Mock Read-HptAnswer { 'y' }
-            hpt code alpha
+            $r = Invoke-Typed 'hpt code alpha' 'y'
             Ran | Should -Match '^code\|'
-            Here | Should -Be (Join-Path $script:fx 'work\alpha')
-            Should -Invoke Read-HptAnswer -Times 1 -ParameterFilter { $Prompt -like '*opened in this shell session as well*' }
+            $r.Here | Should -Be (Join-Path $script:fx 'work\alpha')
+            $r.Text | Should -BeLike '*opened in this shell session as well*'
         }
         It 'asks after the command when interactive: <answer> stays' -ForEach @(@{ answer = 'n' }, @{ answer = '' }, @{ answer = 'no' }) {
-            Mock Test-HptInteractive { $true }
-            Mock Read-HptAnswer { $answer }.GetNewClosure()
-            hpt code alpha
-            Here | Should -Be (Join-Path $script:fx 'plain')
+            (Invoke-Typed 'hpt code alpha' $answer).Here | Should -Be (Join-Path $script:fx 'plain')
         }
         It 'does not ask when the target is the folder you are already in' {
-            Mock Test-HptInteractive { $true }
-            hpt nano .
-            Should -Invoke Read-HptAnswer -Times 0
+            (Invoke-Typed 'hpt nano .' 'y').Text | Should -Not -BeLike '*Do you want*'
         }
         It '--cd changes directory without asking' {
-            Mock Test-HptInteractive { $true }
-            hpt --cd code alpha
-            Here | Should -Be (Join-Path $script:fx 'work\alpha')
-            Should -Invoke Read-HptAnswer -Times 0
+            $r = Invoke-Typed 'hpt --cd code alpha'
+            $r.Here | Should -Be (Join-Path $script:fx 'work\alpha')
+            $r.Text | Should -Not -BeLike '*Do you want*'
         }
         It '--no-cd never changes and never asks' {
-            Mock Test-HptInteractive { $true }
-            hpt code alpha --no-cd
-            Here | Should -Be (Join-Path $script:fx 'plain')
-            Should -Invoke Read-HptAnswer -Times 0
+            $r = Invoke-Typed 'hpt code alpha --no-cd' 'y'
+            $r.Here | Should -Be (Join-Path $script:fx 'plain')
+            $r.Text | Should -Not -BeLike '*Do you want*'
         }
         It 'unknown command lists the known commands' {
             { Hpt-Strict frobnicate alpha } | Should -Throw '*Known commands: cd ignore code nano vi claude opencode*'
