@@ -93,6 +93,7 @@ if command -v python3 >/dev/null 2>&1 && python3 -c 'import pty' 2>/dev/null; th
   check "Enter leaves the directory" "$FX/plain" "$(pty 'dc code alpha; pwd' '' | lastline)"
   check "the editor still ran before the question" "code" "$(cut -d'|' -f1 "$LOG")"
   case $(pty 'dc code alpha; pwd' 'n') in *"Do you want that location opened in this shell session as well? [y/N]"*) ok "question text" ;; *) bad "question text" "missing" ;; esac
+  case $(pty 'dc nano .; pwd') in *"Do you want"*) bad "no question when the target is the current folder" "asked" ;; *) ok "no question when the target is the current folder" ;; esac
   check "--cd does not ask" "$FX/work/alpha" "$(pty 'dc --cd code alpha; pwd' | lastline)"
   check "picker: choose 2 (shallower match is listed first)" "$FX/home/projects/gamma" "$(pty 'dc gamma; pwd' '2' | lastline)"
   check "picker: Enter cancels" "$FX/plain" "$(pty 'dc gamma; pwd' '' | lastline)"

@@ -127,7 +127,7 @@ function dc {
     try { & $name @cmdArgs } finally { Pop-Location }
 
     if ($mode -eq 'cd') { Set-Location -LiteralPath $dir }
-    elseif ($mode -ne 'nocd' -and (Test-DcInteractive)) {
+    elseif ($mode -ne 'nocd' -and (Test-DcInteractive) -and ((Get-Item -LiteralPath $dir).FullName -ne (Get-Location).ProviderPath)) {
         $answer = Read-DcAnswer 'Do you want that location opened in this shell session as well? [y/N] '
         if ($answer -match '^(y|yes)$') { Set-Location -LiteralPath $dir }
     }

@@ -131,6 +131,11 @@ Describe 'dc.ps1' {
             dc code alpha
             Here | Should -Be (Join-Path $script:fx 'plain')
         }
+        It 'does not ask when the target is the folder you are already in' {
+            Mock Test-DcInteractive { $true }
+            dc nano .
+            Should -Invoke Read-DcAnswer -Times 0
+        }
         It '--cd changes directory without asking' {
             Mock Test-DcInteractive { $true }
             dc --cd code alpha
