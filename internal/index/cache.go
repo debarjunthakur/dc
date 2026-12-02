@@ -112,3 +112,14 @@ func (ix *Index) SameRoots(roots []string) bool {
 	}
 	return true
 }
+
+// Open loads the cache, or scans and saves when it is missing, unreadable,
+// or was built from different roots.
+func Open(cachePath string, roots []string, excludes map[string]bool) *Index {
+	if ix, err := Load(cachePath); err == nil && ix.SameRoots(roots) {
+		return ix
+	}
+	ix := Scan(roots, excludes)
+	ix.Save(cachePath)
+	return ix
+}
