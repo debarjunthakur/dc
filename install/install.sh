@@ -1,0 +1,228 @@
+#!/bin/sh
+# dc installer for macOS and Linux.
+#   curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh | sh
+#   ... | sh -s -- --manual      show and confirm each step, create no background service
+#   ... | sh -s -- --uninstall   remove everything dc installed
+# Options: --auto, --manual, --uninstall, --yes (skip questions, for scripts), --help
+# Environment: DC_BASE_URL (where releases live), DC_VERSION, DC_INSTALL_DIR, DC_ROOTS (colon separated)
+# Needs no admin rights. Questions are read from the terminal, so piping into sh works.
+set -eu
+
+REPO=${DC_REPO:-debarjunthakur/dc}
+if [ -n "${DC_BASE_URL:-}" ]; then BASE=$DC_BASE_URL
+elif [ -n "${DC_VERSION:-}" ]; then BASE=https://github.com/$REPO/releases/download/$DC_VERSION
+else BASE=https://github.com/$REPO/releases/latest/download; fi
+BIN_DIR=${DC_INSTALL_DIR:-$HOME/.local/bin}
+MARK_BEGIN='# >>> dc (directory commander) >>>'
+MARK_END='# <<< dc <<<'
+
+MODE=""      # auto | manual | uninstall
+ASSUME_YES=0
+
+say()  { printf '%s\n' "$*"; }
+fail() { printf 'dc installer: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+dc installer for macOS and Linux
+  curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh | sh
+  ... | sh -s -- --manual      show and confirm each step, create no background service
+  ... | sh -s -- --uninstall   remove everything dc installed
+Options: --auto, --manual, --uninstall, --yes (skip questions, for scripts), --help
+Environment: DC_BASE_URL, DC_VERSION, DC_INSTALL_DIR, DC_ROOTS (colon separated)
+EOF
+}
+
+for arg in "$@"; do
+  case $arg in
+    --auto) MODE=auto ;;
+    --manual) MODE=manual ;;
+    --uninstall) MODE=uninstall ;;
+    --yes|-y) ASSUME_YES=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) fail "unknown option $arg (try --help)" ;;
+  esac
+done
+
+# --- questions: always from the terminal, never from the piped script ---------
+
+have_tty() { (: </dev/tty) 2>/dev/null; }
+
+# ask PROMPT: succeeds on y/yes. With --yes it answers yes; with no terminal it refuses.
+ask() {
+  [ "$ASSUME_YES" -eq 1 ] && return 0
+  have_tty || fail "no terminal to ask on; re-run with --yes to proceed without questions"
+  printf '%s' "$1" >/dev/tty
+  read -r answer </dev/tty || return 1
+  case $answer in y|Y|yes|YES|Yes) return 0 ;; *) return 1 ;; esac
+}
+
+choose_mode() {
+  [ -n "$MODE" ] && return
+  if [ "$ASSUME_YES" -eq 1 ]; then MODE=auto; return; fi
+  have_tty || fail "no terminal to ask on; re-run with --auto --yes (or --manual --yes)"
+  printf 'Install dc automatically, or step by step?\n  [a] Auto    - install, set up the shell, and start the background watcher\n  [m] Manual  - show each command and run it only when you say so; no background service\nChoose [a/m]: ' >/dev/tty
+  read -r answer </dev/tty || fail "no answer"
+  case $answer in a|A|auto|Auto) MODE=auto ;; m|M|manual|Manual) MODE=manual ;; *) fail "nothing changed: please answer a or m" ;; esac
+}
+
+# --- platform -----------------------------------------------------------------
+
+detect_platform() {
+  case $(uname -s) in
+    Linux) OS=linux ;;
+    Darwin) OS=darwin ;;
+    *) fail "unsupported system $(uname -s); on Windows use install.ps1" ;;
+  esac
+  case $(uname -m) in
+    x86_64|amd64) ARCH=amd64 ;;
+    aarch64|arm64) ARCH=arm64 ;;
+    *) fail "unsupported CPU $(uname -m) (need amd64 or arm64)" ;;
+  esac
+  ASSET=dc-helper_${OS}_${ARCH}
+  if [ "$OS" = darwin ]; then DATA_DIR=$HOME/Library/Application\ Support/dc; else DATA_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/dc; fi
+}
+
+fetch() { # fetch URL DEST
+  if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"
+  elif command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1"
+  else fail "need curl or wget"; fi
+}
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
+  else fail "need sha256sum or shasum to verify the download"; fi
+}
+
+# verify_sum FILE ASSET CHECKSUMS: abort unless FILE matches the checksum listed for ASSET.
+verify_sum() {
+  want=$(awk -v n="$2" '$2 == n || $2 == "*" n { print $1 }' "$3" | head -n 1)
+  [ -n "$want" ] || fail "no checksum listed for $2 in checksums.txt"
+  got=$(sha256_of "$1")
+  if [ "$want" != "$got" ]; then
+    rm -f "$1"
+    fail "checksum mismatch for $2 (expected $want, got $got); nothing was installed"
+  fi
+  say "  checksum ok: $got"
+}
+
+# --- profile editing: one marked block, replaced rather than duplicated --------
+
+remove_block() { # remove_block FILE
+  [ -f "$1" ] || return 0
+  awk -v b="$MARK_BEGIN" -v e="$MARK_END" '$0 == b { skip = 1 } !skip { print } $0 == e { skip = 0 }' "$1" > "$1.dc-tmp"
+  cat "$1.dc-tmp" > "$1" # cat keeps the file's permissions and symlinks
+  rm -f "$1.dc-tmp"
+}
+
+add_block() { # add_block FILE
+  remove_block "$1"
+  {
+    printf '%s\n' "$MARK_BEGIN"
+    printf 'case ":$PATH:" in *":%s:"*) ;; *) PATH="%s:$PATH" ;; esac\n' "$BIN_DIR" "$BIN_DIR"
+    printf '[ -f "%s/dc.sh" ] && . "%s/dc.sh"\n' "$DATA_DIR" "$DATA_DIR"
+    printf '%s\n' "$MARK_END"
+  } >> "$1"
+}
+
+profile_files() {
+  command -v bash >/dev/null 2>&1 && printf '%s\n' "$HOME/.bashrc"
+  { command -v zsh >/dev/null 2>&1 || [ "$OS" = darwin ]; } && printf '%s\n' "$HOME/.zshrc"
+  return 0
+}
+
+# --- install ------------------------------------------------------------------
+
+# step DESCRIPTION COMMAND: print it (plan), or run it (auto), or confirm then run it (manual).
+step() {
+  case $PHASE in
+    plan) printf '  - %s\n      $ %s\n' "$1" "$2" ;;
+    run)
+      if [ "$MODE" = manual ]; then
+        printf '\n%s\n  $ %s\n' "$1" "$2"
+        ask "  Run this step? [y/N] " || { say "  skipped"; return 0; }
+      else
+        say "$1"
+      fi
+      eval "$2" || fail "step failed: $1"
+      ;;
+  esac
+}
+
+steps() {
+  step "Create $BIN_DIR for the dc-helper program" "mkdir -p \"$BIN_DIR\""
+  step "Download dc-helper for $OS/$ARCH from $BASE" "fetch \"$BASE/$ASSET\" \"$TMP/$ASSET\" && fetch \"$BASE/checksums.txt\" \"$TMP/checksums.txt\""
+  step "Verify the download's SHA-256 checksum (aborts on mismatch)" "verify_sum \"$TMP/$ASSET\" \"$ASSET\" \"$TMP/checksums.txt\""
+  step "Install dc-helper into $BIN_DIR" "install -m 755 \"$TMP/$ASSET\" \"$BIN_DIR/dc-helper\""
+  step "Write the dc shell function to $DATA_DIR/dc.sh" "mkdir -p \"$DATA_DIR\" && \"$BIN_DIR/dc-helper\" init bash > \"$DATA_DIR/dc.sh\""
+  for f in $(profile_files); do
+    step "Add the dc block (PATH + shell function) to $f, once" "add_block \"$f\""
+  done
+  if [ -n "${DC_ROOTS:-}" ]; then
+    step "Save the folders to index (DC_ROOTS) to $SETTINGS_DIR/roots" "mkdir -p \"$SETTINGS_DIR\" && printf '%s\\n' \"\$DC_ROOTS\" | tr ':' '\\n' > \"$SETTINGS_DIR/roots\""
+  fi
+  step "Build the first folder index" "\"$BIN_DIR/dc-helper\" scan"
+  if [ "$MODE" = auto ]; then
+    step "Start the background watcher so new folders appear on their own" "\"$BIN_DIR/dc-helper\" service install || say '  (could not create the service; run dc-helper scan to refresh the index by hand)'"
+  fi
+}
+
+roots_text() {
+  if [ -n "${DC_ROOTS:-}" ]; then printf '%s' "$DC_ROOTS"; else printf '%s (your home folder; change it in %s/roots)' "$HOME" "${SETTINGS_DIR:-~/.config/dc}"; fi
+}
+
+service_text() {
+  if [ "$OS" = darwin ]; then printf 'launchd LaunchAgent io.github.debarjunthakur.dc-watcher in ~/Library/LaunchAgents'
+  else printf 'systemd user service dc-watcher.service (systemctl --user enable --now)'; fi
+}
+
+do_install() {
+  detect_platform
+  SETTINGS_DIR=${DC_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dc}
+  choose_mode
+  say ""
+  if [ "$MODE" = auto ]; then
+    say "dc will do the following (no admin rights needed):"
+    say "  Folders indexed: $(roots_text)"
+    say "  Background watcher: $(service_text)"
+    say "  Undo everything later: re-run this installer with --uninstall"
+    TMP=/tmp/dc-install; PHASE=plan; steps
+    say ""
+    ask "Go ahead? [y/N] " || { say "Nothing was changed."; exit 0; }
+  else
+    say "Manual mode: each step below is shown first and runs only if you say yes."
+    say "No background service is created, so new folders will not appear until you run: dc-helper scan"
+  fi
+  TMP=$(mktemp -d)
+  PHASE=run; steps
+  rm -rf "$TMP"
+  say ""
+  say "Done. Open a new terminal (or run: . \"$DATA_DIR/dc.sh\") and try: dc --help"
+  if [ "$MODE" = manual ]; then
+    say "Reminder: new folders appear only after you run: dc-helper scan   (or start the watcher: dc-helper service install)"
+  fi
+  case ":$PATH:" in *":$BIN_DIR:"*) ;; *) say "Note: $BIN_DIR is added to PATH by your profile; new shells will have it." ;; esac
+}
+
+# --- uninstall ----------------------------------------------------------------
+
+do_uninstall() {
+  detect_platform
+  say "This will remove:"
+  say "  - the background watcher (service) and the index cache, via dc-helper --uninstall"
+  for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.profile"; do
+    [ -f "$f" ] && grep -qF "$MARK_BEGIN" "$f" && say "  - the dc lines in $f"
+  done
+  [ -e "$BIN_DIR/dc-helper" ] && say "  - $BIN_DIR/dc-helper"
+  say "  - $DATA_DIR/dc.sh"
+  say "Your roots/exclude/commands files stay where they are."
+  ask "Remove all of this? [y/N] " || { say "Nothing was changed."; exit 0; }
+  if [ -x "$BIN_DIR/dc-helper" ]; then "$BIN_DIR/dc-helper" --uninstall --yes || say "  (dc-helper could not remove everything; see above)"; fi
+  for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.profile"; do remove_block "$f"; done
+  rm -f "$BIN_DIR/dc-helper" "$DATA_DIR/dc.sh"
+  rmdir "$DATA_DIR" 2>/dev/null || true
+  say "dc is removed. Open a new terminal to drop the dc function from running shells."
+}
+
+if [ "$MODE" = uninstall ]; then do_uninstall; else do_install; fi
