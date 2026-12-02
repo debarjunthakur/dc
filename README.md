@@ -120,7 +120,7 @@ dc-helper --version | --help
 - **macOS** uses kqueue (one file descriptor per folder); past the descriptor limit it falls back to the same periodic rescan. **Windows** uses one recursive `ReadDirectoryChangesW` per root: no per-folder limit.
 - It runs as a per-user service, no admin needed: a **systemd user service** `dc-watcher.service`, a **launchd LaunchAgent** `io.github.debarjunthakur.dc-watcher`, or a **Task Scheduler task** `dc-watcher` that runs at logon through the window-less `dc-watcher.exe`. Log: `watcher.log` in the data folder.
 
-Measured on this repo's test machines (1,000,000 folders): scan 22-26 s, cache load 0.2-0.3 s, exact/prefix lookup under 1 ms in memory, substring 12-17 ms, fuzzy 32-43 ms.
+Measured on this repo's test machines (1,000,000 folders): scan 22-26 s cold (6-12 s warm), cache load 0.2-0.3 s, exact/prefix lookup under 1 ms in memory (about 5 ms through the CLI and the watcher), substring 10-17 ms, fuzzy 30-43 ms, and a new folder searchable after about 240 ms.
 
 ## Uninstall
 
