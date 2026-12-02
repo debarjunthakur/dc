@@ -15,6 +15,9 @@ type Command struct {
 	Name  string `json:"name"`  // the word typed after hpt
 	Run   string `json:"run"`   // program and arguments, split on spaces, run inside the folder
 	About string `json:"about"` // one line saying what it does
+	// Resume is the whole command that continues the last session in the folder.
+	// Only commands that have it count as agents.
+	Resume string `json:"resume,omitempty"`
 }
 
 // builtinCommands parses _.json. Unknown fields are errors so a typo cannot pass the tests.
@@ -49,6 +52,7 @@ func Commands() ([]Command, error) {
 		}
 		c := Command{Name: name, Run: strings.Join(strings.Fields(name+" "+args), " "), About: "from your commands file"}
 		if i, ok := at[name]; ok {
+			c.Resume = list[i].Resume // your line says how to run it, not how to resume it
 			list[i] = c
 		} else {
 			at[name] = len(list)

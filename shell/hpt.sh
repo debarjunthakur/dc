@@ -1,6 +1,7 @@
 # hpt (bash and zsh). Source this file from your profile.
 #   hpt NAME            go to the folder called NAME
 #   hpt COMMAND TARGET  run COMMAND (code, claude, opencode, ...: hpt-helper commands) in TARGET
+#   hpt resume [NAME]   go on with the last agent session there
 #   hpt --update        update hpt to the latest release
 #   hpt ignore NAME     never index folders called NAME
 #   hpt PATH            same as cd PATH (hpt .., hpt -, hpt ~/x; "hpt cd PATH" also works)
@@ -17,7 +18,7 @@ _hpt_is_path() {
 }
 
 _hpt_known_commands() {
-  printf 'cd ignore'
+  printf 'cd ignore resume'
   local name rest
   while IFS=$'\t' read -r name rest; do
     printf ' %s' "$name"

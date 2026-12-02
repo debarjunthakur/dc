@@ -19,6 +19,8 @@ import (
 const usage = `usage: hpt                      go to the home folder
        hpt NAME                 go to the folder called NAME (picker when several match)
        hpt COMMAND TARGET       run COMMAND in TARGET (code, claude, opencode, ...; list: hpt-helper commands)
+       hpt resume NAME          go on with the last agent session in NAME
+       hpt resume               pick from the folders you used agents in
        hpt ignore NAME...       never index folders called NAME (hpt ignore AppData)
        hpt PATH                 same as cd PATH (hpt .., hpt ../.., hpt ~, hpt -, hpt /abs/path)
        hpt cd PATH              the same, spelled out
@@ -36,6 +38,8 @@ type App struct {
 	Errors      io.Writer // what went wrong; Err when nil
 	Interactive bool
 	Defaults    string // file of remembered folder choices
+	Recent      string // file of the agents last used per folder
+	Installed   func(program string) bool
 
 	Lookup   func(name string) []string
 	Commands func() ([]config.Command, error)
@@ -65,7 +69,7 @@ func (a *App) Run(args []string) (cd string, code int) {
 	switch {
 	case len(words) == 0:
 		return config.Home(), 0
-	case len(words) == 1:
+	case len(words) == 1 && words[0] != "resume":
 		dir, _, ok := a.resolve(words[0])
 		if !ok {
 			return "", 1
@@ -89,17 +93,23 @@ func (a *App) command(name string, targets []string, mode string, forget bool) (
 		return "", 1
 	}
 	var argv []string
+	var cmd config.Command
 	known := []string{"cd", "ignore"}
 	for _, c := range list {
 		known = append(known, c.Name)
 		if c.Name == name {
-			argv = strings.Fields(c.Run)
+			cmd, argv = c, strings.Fields(c.Run)
 		}
 	}
-	if argv == nil {
+	known = append(known, "resume")
+	resuming := name == "resume"
+	if argv == nil && !resuming {
 		a.fail("hpt: unknown command '%s'. Known commands: %s\n    Add more to %s, or use: hpt NAME",
 			name, strings.Join(known, " "), filepath.Join(config.SettingsDir(), "commands"))
 		return "", 1
+	}
+	if resuming && len(targets) == 0 {
+		return a.resumeRecent(agents(list), mode)
 	}
 	if len(targets) > 1 {
 		a.fail("hpt: too many arguments\n%s", strings.TrimSuffix(usage, "\n"))
@@ -108,6 +118,16 @@ func (a *App) command(name string, targets []string, mode string, forget bool) (
 	dir, ok := a.resolveFor(name, targets[0], forget)
 	if !ok {
 		return "", 1
+	}
+	if resuming {
+		tool, ok := a.agentFor(agents(list), dir, targets[0])
+		if !ok {
+			return "", 1
+		}
+		return a.resumeIn(dir, tool, "hpt "+tool.name+" "+quote(targets[0]), mode)
+	}
+	if cmd.Resume != "" {
+		a.record(dir, name)
 	}
 	code, err := a.Exec(dir, argv)
 	if err != nil {

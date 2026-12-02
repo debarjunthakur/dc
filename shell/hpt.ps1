@@ -1,6 +1,7 @@
 # hpt (PowerShell 5.1 and 7+). Dot-source this file from your profile.
 #   hpt NAME            go to the folder called NAME
 #   hpt COMMAND TARGET  run COMMAND (code, claude, opencode, ...: hpt-helper commands) in TARGET
+#   hpt resume [NAME]   go on with the last agent session there
 #   hpt --update        update hpt to the latest release
 #   hpt ignore NAME     never index folders called NAME
 #   hpt PATH            same as Set-Location PATH (hpt .., hpt -, hpt ~/x; "hpt cd PATH" also works)
@@ -119,7 +120,7 @@ Register-ArgumentCompleter -CommandName hpt -ScriptBlock {
         return
     }
     if ($index -eq 1) {
-        (@('cd', 'ignore') + (Get-HptCommands).Keys) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { & $makeResult $_ 'command' }
+        (@('cd', 'ignore', 'resume') + (Get-HptCommands).Keys) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { & $makeResult $_ 'command' }
     }
     $seen = @{}
     & (Get-HptHelper) complete $wordToComplete 2>$null | ForEach-Object {

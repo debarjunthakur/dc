@@ -94,6 +94,21 @@ in_shell 'hpt nano alpha' >/dev/null
 check "commands file can override arguments" "nano|$(cd "$T/fx/work/alpha" && pwd)|-l" "$(cat "$LOG")"
 rm "$T/config/commands"
 
+echo "== $SH: resume =="
+in_shell 'hpt claude alpha; hpt resume alpha' >/dev/null
+check "hpt resume NAME continues the last agent there" "claude|$(cd "$T/fx/work/alpha" && pwd)|--continue" "$(tail -1 "$LOG")"
+in_shell 'hpt codex alpha; hpt code alpha; hpt resume alpha' >/dev/null
+check "an editor does not replace the recorded agent" "codex|$(cd "$T/fx/work/alpha" && pwd)|resume --last" "$(tail -1 "$LOG")"
+check "resume with --cd goes there too" "$FX/work/alpha" "$(in_shell 'hpt resume alpha --cd >/dev/null; pwd -W 2>/dev/null || pwd' | tail -1)"
+out=$(in_shell 'hpt resume beta; echo $?')
+case $out in *"no agent recorded"*1) ok "non-interactive resume without a record is an error" ;; *) bad "resume without record" "$out" ;; esac
+out=$(in_shell 'hpt resume')
+case $out in *"work/alpha  (codex)"*|*'work\alpha  (codex)'*) ok "bare resume non-interactive lists recent folders" ;; *) bad "bare resume list" "$out" ;; esac
+printf '#!/bin/sh\nexit 4\n' > "$T/bin/codex"
+out=$(in_shell 'hpt resume alpha; echo "rc=$?"')
+case $out in *"To start fresh: hpt codex alpha"*"rc=4") ok "a failed resume says how to start fresh and passes the status on" ;; *) bad "failed resume" "$out" ;; esac
+printf '#!/bin/sh\necho "codex|$(pwd)|$*" >> "%s"\n' "$LOG" > "$T/bin/codex"
+
 echo "== $SH: ignore =="
 mkdir -p "$T/fx/junk/inside"
 "$HPT_HELPER" scan >/dev/null
@@ -151,6 +166,8 @@ if command -v python3 >/dev/null 2>&1 && python3 -c 'import pty' 2>/dev/null; th
   check "'every time? y' opens that folder without asking again" "$second" "$(pty 'hpt code gamma; hpt --cd code gamma; echo; pwd' 'raw:j\r' 'y' 'n' | lastline)"
   case $(pty 'hpt --no-cd code gamma') in *"remembered; to choose again: hpt code gamma --no-default"*) ok "says it used the remembered folder" ;; *) bad "no remembered message" ;; esac
   check "--no-default shows the list again" "$first" "$(pty 'hpt --cd code gamma --no-default; echo; pwd' 'raw:\r' 'n' | lastline)"
+  check "bare hpt resume picks a recent folder and goes there on y" "$FX/work/beta" "$(pty 'hpt claude beta >/dev/null; hpt resume; echo; pwd' 'n' 'raw:\r' 'y' | lastline)"
+  check "bare resume ran the resume command" "claude|$(cd "$T/fx/work/beta" && pwd)|--continue" "$(tail -1 "$LOG")"
   out=$(cd "$T/fx/plain" && python3 "$HERE/pty_run.py" "$SH" -i ". '$ROOT/shell/hpt.sh'" "cd '$T/fx/plain'" "hpt gamma" $'\x03' 'echo "NOW=$(pwd)"' "exit" | tr -d '\r' | grep -ao 'NOW=/[^[:cntrl:]]*' | tail -1)
   check "picker: Ctrl-C cancels, shell stays put" "NOW=$T/fx/plain" "$out"
   printf '#!/bin/sh\necho fzf-was-run >> "%s"\n' "$LOG" > "$T/bin/fzf"; chmod +x "$T/bin/fzf"

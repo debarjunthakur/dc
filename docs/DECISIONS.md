@@ -97,6 +97,12 @@ Every choice I made without asking, with the reason. Measurements come from this
 53. **Tools are found the way your shell finds them.** In Git Bash the helper asks `sh` first and lets it `cd` and run the tool, so extension-less scripts (`vi`, personal wrappers) keep winning over a Windows program of the same name. In PowerShell a `.ps1` on PATH is the fallback. PowerShell functions and aliases are no longer usable as commands: a command must be a program or script on PATH, as the README says.
 54. **A tool that cannot be started** exits 127 and does not ask about changing folder.
 
+## Resume (0.3.0)
+
+63. **`resume` in `_.json` is the whole command**, checked against `claude --help` (2.1.334) and `opencode --help` (2.2.7), and for the tools not installed here against the official docs: [Codex](https://developers.openai.com/codex/cli/features) (`codex resume --last`) and [Antigravity](https://antigravity.google/docs/cli/commands/resume) (`agy --continue`). A command is an agent only if it has one.
+64. **`recent` in the data folder** holds one line per folder (`tool<TAB>time<TAB>path`, 200 at most), written before the agent starts. Folders are compared as the file system does, so another spelling of the same folder still matches. Uninstall removes it.
+65. **A failed resume is not retried or turned into a new session**; the exit status is passed on with a line saying how to start fresh. Status 130 (Ctrl-C) says nothing.
+
 ## Remembered folders (0.3.0)
 
 61. **`defaults` in the settings folder**, one line per command and name (`command<TAB>name<TAB>path`, path last). Names are compared without case. It is asked only after a real choice among several folders at a prompt; a script uses a saved folder but never saves or drops one. A user who uninstalls keeps it.

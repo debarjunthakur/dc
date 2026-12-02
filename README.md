@@ -115,6 +115,24 @@ hpt does not install these tools: the program must already be on your PATH. Term
 - A command word with no target is a folder name: `hpt claude` goes to a folder called `claude`. `cd` and `ignore` are reserved.
 - An unknown first word followed by a target is an error that lists the known commands.
 
+### Resume
+
+`hpt resume api` goes to `api` and continues the agent session you last had there, with that agent's own resume command:
+
+| Agent | `hpt resume` runs |
+|---|---|
+| `claude` | `claude --continue` |
+| `codex` | `codex resume --last` |
+| `opencode` | `opencode --continue` |
+| `agy` | `agy --continue` |
+
+- `hpt resume` on its own lists up to 20 folders you used agents in, newest first, with the agent. Folders that no longer exist are left out.
+- hpt notes the folder and agent *before* the agent starts, so a crash or a reboot loses nothing. Only agent commands are noted: opening the folder in an editor afterwards does not change it.
+- No note for a folder yet? You are asked which installed agent to use. In a script that is an error.
+- If the agent cannot resume, hpt does not try anything else; it says how to start a new session (`hpt claude api`).
+- A line in your `commands` file changes how a command *starts*, never its resume command.
+- `resume` is a reserved word: reach a folder of that name with `hpt ./resume` or `hpt cd resume`.
+
 ### Remembering your choice
 
 When several folders match `hpt COMMAND NAME` and you pick one, hpt asks:

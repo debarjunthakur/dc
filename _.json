@@ -2,8 +2,8 @@
   { "name": "code",     "run": "code .",   "about": "Visual Studio Code, opened on the folder" },
   { "name": "nano",     "run": "nano",     "about": "nano, started inside the folder" },
   { "name": "vi",       "run": "vi",       "about": "vi or Vim, started inside the folder" },
-  { "name": "claude",   "run": "claude",   "about": "Claude Code, an AI coding agent, started inside the folder" },
-  { "name": "opencode", "run": "opencode", "about": "opencode, an AI coding agent, started inside the folder" },
-  { "name": "codex",    "run": "codex",    "about": "OpenAI Codex CLI, an AI coding agent, started inside the folder" },
-  { "name": "agy",      "run": "agy",      "about": "Antigravity CLI, an AI coding agent, started inside the folder" }
+  { "name": "claude",   "run": "claude",   "resume": "claude --continue",   "about": "Claude Code, an AI coding agent, started inside the folder" },
+  { "name": "opencode", "run": "opencode", "resume": "opencode --continue", "about": "opencode, an AI coding agent, started inside the folder" },
+  { "name": "codex",    "run": "codex",    "resume": "codex resume --last", "about": "OpenAI Codex CLI, an AI coding agent, started inside the folder" },
+  { "name": "agy",      "run": "agy",      "resume": "agy --continue",      "about": "Antigravity CLI, an AI coding agent, started inside the folder" }
 ]

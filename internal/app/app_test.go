@@ -47,13 +47,20 @@ func newFixture(t *testing.T) *fixture {
 		In: strings.NewReader(""), Err: &f.errText, Defaults: defaults,
 		Lookup: func(name string) []string { return found[name] },
 		Commands: func() ([]config.Command, error) {
-			return []config.Command{{Name: "code", Run: "code ."}, {Name: "claude", Run: "claude"}}, nil
+			return []config.Command{
+				{Name: "code", Run: "code ."},
+				{Name: "claude", Run: "claude", Resume: "claude --continue"},
+				{Name: "codex", Run: "codex", Resume: "codex resume --last"},
+				{Name: "agy", Run: "agy", Resume: "agy --continue"},
+			}, nil
 		},
 		Exec: func(dir string, argv []string) (int, error) {
 			f.runs = append(f.runs, ran{dir, argv})
 			return f.exit, nil
 		},
-		Ignore: func(names []string) error { f.ignored = names; return nil },
+		Ignore:    func(names []string) error { f.ignored = names; return nil },
+		Installed: func(program string) bool { return program != "agy" },
+		Recent:    filepath.Join(root, "recent"),
 	}
 	t.Chdir(f.path("plain"))
 	return f
@@ -151,7 +158,7 @@ func TestPickThenQuestionReadTheSameInput(t *testing.T) {
 func TestCommandErrors(t *testing.T) {
 	f := newFixture(t)
 	f.check([]string{"frobnicate", "alpha"}, 1, "")
-	f.says("hpt: unknown command 'frobnicate'. Known commands: cd ignore code claude")
+	f.says("hpt: unknown command 'frobnicate'. Known commands: cd ignore code claude codex agy resume")
 	f.check([]string{"code", "alpha", "gamma"}, 1, "")
 	f.says("hpt: too many arguments")
 	f.says("usage: hpt")

@@ -68,6 +68,12 @@ func relative(dir string) string {
 	return rel
 }
 
+// Available reports whether the shell could start program.
+func Available(program string) bool {
+	_, err := command(".", []string{program})
+	return err == nil
+}
+
 // command finds the program the way the user's shell would.
 func command(dir string, argv []string) (*exec.Cmd, error) {
 	missing := fmt.Errorf("%s is not installed or not on your PATH", argv[0])

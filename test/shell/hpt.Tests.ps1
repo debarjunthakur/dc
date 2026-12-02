@@ -157,6 +157,24 @@ Describe 'hpt.ps1' {
         }
     }
 
+    Describe 'resume' {
+        It 'continues the last agent used there, not the editor' {
+            hpt codex alpha; hpt code alpha
+            Set-Content $script:log '' -NoNewline
+            hpt resume alpha
+            Ran | Should -Be ("codex|" + (Join-Path $script:fx 'work\alpha') + "|resume --last")
+        }
+        It 'without a record, a script gets an error' {
+            { Hpt-Strict resume beta } | Should -Throw '*no agent recorded*'
+        }
+        It 'bare hpt resume picks a recent folder' {
+            hpt claude beta
+            Set-Content $script:log '' -NoNewline
+            (Invoke-Typed 'hpt resume' '1', 'y').Here | Should -Be (Join-Path $script:fx 'work\beta')
+            Ran | Should -Be ("claude|" + (Join-Path $script:fx 'work\beta') + "|--continue")
+        }
+    }
+
     Describe 'ignore' {
         It 'hpt ignore NAME... drops the folders and does not move' {
             New-Item -ItemType Directory -Path (Join-Path $script:fx 'junk\inside'), (Join-Path $script:fx 'trash2') -Force | Out-Null
