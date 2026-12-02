@@ -245,16 +245,19 @@ function Register-DcPredictor {
     if (-not (Get-Module PSReadLine)) { return }
     $address = (& (Get-DcHelper) address 2>$null)
     if (-not $address) { return }
-    Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -MessageData @{ Source = $script:DcPredictorSource; Pipe = ($address -replace '^\\\\\.\\pipe\\', ''); Helper = (Get-DcHelper) } -Action {
+    # The idle action runs outside this function's scope, so hand it its input through a short-lived global.
+    $global:DcPredictorState = @{ Source = $script:DcPredictorSource; Pipe = [IO.Path]::GetFileName($address); Helper = (Get-DcHelper) }
+    Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCount 1 -Action {
         try {
-            Add-Type -TypeDefinition $Event.MessageData.Source -ErrorAction Stop
-            [DcPredictor]::Pipe = $Event.MessageData.Pipe
-            [DcPredictor]::Helper = $Event.MessageData.Helper
-            $iface = [System.Management.Automation.Subsystem.Prediction.ICommandPredictor]
-            [System.Management.Automation.Subsystem.SubsystemManager]::RegisterSubsystem($iface, [DcPredictor]::new())
-            $source = (Get-PSReadLineOption).PredictionSource.ToString()
-            if ($source -eq 'History') { Set-PSReadLineOption -PredictionSource HistoryAndPlugin }
+            $state = $global:DcPredictorState
+            Add-Type -TypeDefinition $state.Source -ErrorAction Stop
+            [DcPredictor]::Pipe = $state.Pipe
+            [DcPredictor]::Helper = $state.Helper
+            $kind = [System.Management.Automation.Subsystem.SubsystemKind]::CommandPredictor
+            [System.Management.Automation.Subsystem.SubsystemManager]::RegisterSubsystem($kind, [DcPredictor]::new())
+            if ((Get-PSReadLineOption).PredictionSource.ToString() -eq 'History') { Set-PSReadLineOption -PredictionSource HistoryAndPlugin }
         } catch { }
+        Remove-Variable DcPredictorState -Scope Global -ErrorAction SilentlyContinue
     } | Out-Null
 }
 
