@@ -111,6 +111,25 @@ out=$(in_shell 'dc_names() { _dc_names "$1"; }; dc_names al')
 check "name completion lists matching folders" "alpha" "$out"
 check "completion is case-insensitive and unique" "gamma" "$(in_shell '_dc_names GAM')"
 
+if [ "$SH" = bash ]; then
+  out=$(in_shell 'COMP_WORDS=(dc al); COMP_CWORD=1; _dc_complete_bash; printf "%s
+" "${COMPREPLY[@]}"')
+  check "bash Tab completion offers matching folder names" "alpha" "$out"
+  out=$(in_shell 'COMP_WORDS=(dc co); COMP_CWORD=1; _dc_complete_bash; printf "%s
+" "${COMPREPLY[@]}" | sort | tr "
+" " "')
+  check "bash Tab completion offers commands and folders" "code code " "$out"
+  out=$(in_shell 'COMP_WORDS=(dc cd ../); COMP_CWORD=2; _dc_complete_bash; printf "%s
+" "${COMPREPLY[@]}" | head -1')
+  case $out in ../*) ok "bash Tab completion after cd completes paths" ;; *) bad "cd path completion" "$out" ;; esac
+  check "bash completion is registered for dc" "complete -o nospace -F _dc_complete_bash dc" "$(in_shell 'complete -p dc')"
+else
+  out=$(in_shell 'autoload -Uz compinit && compinit -u -D 2>/dev/null; . "'"$ROOT"'/shell/dc.sh"; print -r -- "$_comps[dc]"')
+  check "zsh completion is registered with compdef" "_dc_complete_zsh" "$out"
+  out=$(in_shell '. "'"$ROOT"'/shell/dc.sh"; autoload -Uz compinit && compinit -u -D 2>/dev/null; print -r -- "${precmd_functions[(r)_dc_register_compdef]}"')
+  check "zsh: registration waits for compinit when it has not run yet" "_dc_register_compdef" "$out"
+fi
+
 echo
 echo "$SH: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
