@@ -1,4 +1,4 @@
-// dc-helper indexes folders and answers lookups for the dc shell function.
+// hpt-helper indexes folders and answers lookups for the hpt shell function.
 package main
 
 import (
@@ -7,38 +7,38 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/debarjunthakur/dc/internal/config"
-	"github.com/debarjunthakur/dc/internal/ipc"
+	"github.com/debarjunthakur/hpt/internal/config"
+	"github.com/debarjunthakur/hpt/internal/ipc"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
-const usage = `dc-helper - folder index for dc (directory commander)
+const usage = `hpt-helper - folder index for hpt
 
 Usage:
-  dc-helper scan                      rebuild the index now
-  dc-helper query [--limit N] [--all] NAME
+  hpt-helper scan                      rebuild the index now
+  hpt-helper query [--limit N] [--all] NAME
                                       print matching folders, best first
-  dc-helper complete [--limit N] PREFIX
+  hpt-helper complete [--limit N] PREFIX
                                       print "name<TAB>path" for Tab completion
-  dc-helper ignore NAME...            never index folders with these names
-  dc-helper commands                  list the "dc COMMAND TARGET" commands
-  dc-helper watch                     keep the index current (run by the service)
-  dc-helper status                    show watcher and index state
-  dc-helper paths                     print the data and settings folders
-  dc-helper init bash|zsh|powershell  print the shell integration script
-  dc-helper service install|remove|restart|stop|status
+  hpt-helper ignore NAME...            never index folders with these names
+  hpt-helper commands                  list the "hpt COMMAND TARGET" commands
+  hpt-helper watch                     keep the index current (run by the service)
+  hpt-helper status                    show watcher and index state
+  hpt-helper paths                     print the data and settings folders
+  hpt-helper init bash|zsh|powershell  print the shell integration script
+  hpt-helper service install|remove|restart|stop|status
                                       manage the background watcher service
-  dc-helper --uninstall [--yes]       remove the service, cache and shell files
-  dc-helper --version | --help
+  hpt-helper --uninstall [--yes]       remove the service, cache and shell files
+  hpt-helper --version | --help
 
-Settings: DC_ROOTS, the roots/exclude/commands files, and DC_DATA_DIR are described in the README.
+Settings: HPT_ROOTS, the roots/exclude/commands files, and HPT_DATA_DIR are described in the README.
 `
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "dc-helper:", err)
+		fmt.Fprintln(os.Stderr, "hpt-helper:", err)
 		os.Exit(1)
 	}
 }
@@ -51,7 +51,7 @@ func run(args []string) error {
 	rest := args[1:]
 	switch args[0] {
 	case "--version", "-v", "version":
-		fmt.Println("dc-helper", version)
+		fmt.Println("hpt-helper", version)
 	case "--help", "-h", "help":
 		fmt.Print(usage)
 	case "scan":

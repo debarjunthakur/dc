@@ -20,7 +20,7 @@ func Install(exe string) error {
 	if err != nil {
 		return err
 	}
-	xml := filepath.Join(os.TempDir(), "dc-task.xml")
+	xml := filepath.Join(os.TempDir(), "hpt-task.xml")
 	if err := os.WriteFile(xml, utf16le(taskXML(exe, u.Username)), 0o600); err != nil {
 		return err
 	}

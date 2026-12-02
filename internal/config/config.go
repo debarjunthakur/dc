@@ -1,4 +1,4 @@
-// Package config resolves dc's directories and reads its small settings files.
+// Package config resolves hpt's directories and reads its small settings files.
 package config
 
 import (
@@ -22,52 +22,52 @@ func Home() string {
 }
 
 // DataDir holds the index cache, the socket, and the watcher log.
-// Windows: %LOCALAPPDATA%\dc, macOS: ~/Library/Application Support/dc,
-// Linux: $XDG_CONFIG_HOME/dc or ~/.config/dc. DC_DATA_DIR overrides (used by tests).
+// Windows: %LOCALAPPDATA%\hpt, macOS: ~/Library/Application Support/hpt,
+// Linux: $XDG_CONFIG_HOME/hpt or ~/.config/hpt. HPT_DATA_DIR overrides (used by tests).
 func DataDir() string {
-	if d := os.Getenv("DC_DATA_DIR"); d != "" {
+	if d := os.Getenv("HPT_DATA_DIR"); d != "" {
 		return d
 	}
 	switch runtime.GOOS {
 	case "windows":
 		if d := os.Getenv("LOCALAPPDATA"); d != "" {
-			return filepath.Join(d, "dc")
+			return filepath.Join(d, "hpt")
 		}
-		return filepath.Join(Home(), "AppData", "Local", "dc")
+		return filepath.Join(Home(), "AppData", "Local", "hpt")
 	case "darwin":
-		return filepath.Join(Home(), "Library", "Application Support", "dc")
+		return filepath.Join(Home(), "Library", "Application Support", "hpt")
 	}
 	return unixConfigDir()
 }
 
 // SettingsDir holds the user-edited files: roots, exclude, commands.
-// Windows: %USERPROFILE%\.dc, elsewhere ~/.config/dc. DC_CONFIG_DIR overrides.
+// Windows: %USERPROFILE%\.hpt, elsewhere ~/.config/hpt. HPT_CONFIG_DIR overrides.
 func SettingsDir() string {
-	if d := os.Getenv("DC_CONFIG_DIR"); d != "" {
+	if d := os.Getenv("HPT_CONFIG_DIR"); d != "" {
 		return d
 	}
 	if runtime.GOOS == "windows" {
-		return filepath.Join(Home(), ".dc")
+		return filepath.Join(Home(), ".hpt")
 	}
 	return unixConfigDir()
 }
 
 func unixConfigDir() string {
 	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
-		return filepath.Join(x, "dc")
+		return filepath.Join(x, "hpt")
 	}
-	return filepath.Join(Home(), ".config", "dc")
+	return filepath.Join(Home(), ".config", "hpt")
 }
 
 // CachePath is the index cache file.
-func CachePath() string { return filepath.Join(DataDir(), "index.dc") }
+func CachePath() string { return filepath.Join(DataDir(), "index.hpt") }
 
 // LogPath is the watcher log file.
 func LogPath() string { return filepath.Join(DataDir(), "watcher.log") }
 
-// Roots returns the folders to index: DC_ROOTS, else the roots file, else home.
+// Roots returns the folders to index: HPT_ROOTS, else the roots file, else home.
 func Roots() []string {
-	if env := os.Getenv("DC_ROOTS"); env != "" {
+	if env := os.Getenv("HPT_ROOTS"); env != "" {
 		return cleanRoots(strings.Split(env, string(os.PathListSeparator)))
 	}
 	if lines := ReadLines(filepath.Join(SettingsDir(), "roots")); len(lines) > 0 {

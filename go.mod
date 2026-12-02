@@ -1,4 +1,4 @@
-module github.com/debarjunthakur/dc
+module github.com/debarjunthakur/hpt
 
 go 1.27.3
 

@@ -9,15 +9,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/debarjunthakur/dc/internal/config"
-	"github.com/debarjunthakur/dc/internal/ipc"
-	"github.com/debarjunthakur/dc/internal/service"
-	"github.com/debarjunthakur/dc/shell"
+	"github.com/debarjunthakur/hpt/internal/config"
+	"github.com/debarjunthakur/hpt/internal/ipc"
+	"github.com/debarjunthakur/hpt/internal/service"
+	"github.com/debarjunthakur/hpt/shell"
 )
 
 func cmdInit(args []string) error {
 	if len(args) != 1 {
-		return fmt.Errorf("usage: dc-helper init bash|zsh|powershell")
+		return fmt.Errorf("usage: hpt-helper init bash|zsh|powershell")
 	}
 	script, err := shell.Script(args[0])
 	if err != nil {
@@ -29,7 +29,7 @@ func cmdInit(args []string) error {
 
 func cmdService(args []string) error {
 	if len(args) != 1 {
-		return fmt.Errorf("usage: dc-helper service install|remove|restart|stop|status")
+		return fmt.Errorf("usage: hpt-helper service install|remove|restart|stop|status")
 	}
 	switch args[0] {
 	case "install":
@@ -38,7 +38,7 @@ func cmdService(args []string) error {
 			return err
 		}
 		if err := service.Install(exe); err != nil {
-			return fmt.Errorf("%w\n(no admin rights are needed; you can still run `dc-helper watch` by hand, or use `dc-helper scan` after adding folders)", err)
+			return fmt.Errorf("%w\n(no admin rights are needed; you can still run `hpt-helper watch` by hand, or use `hpt-helper scan` after adding folders)", err)
 		}
 		fmt.Println("installed:", service.Describe())
 	case "remove":
@@ -56,14 +56,14 @@ func cmdService(args []string) error {
 }
 
 // watcherExe is the binary the service runs. On Windows that is the console-less
-// dc-watcher.exe next to dc-helper.exe, so no window flashes at logon.
+// hpt-watcher.exe next to hpt-helper.exe, so no window flashes at logon.
 func watcherExe() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err
 	}
 	if runtime.GOOS == "windows" {
-		if w := filepath.Join(filepath.Dir(exe), "dc-watcher.exe"); fileExists(w) {
+		if w := filepath.Join(filepath.Dir(exe), "hpt-watcher.exe"); fileExists(w) {
 			return w, nil
 		}
 	}
@@ -86,10 +86,10 @@ func stopWatcher() error {
 
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
-// ownedFiles are the files dc created in its data dir; settings files are never touched.
+// ownedFiles are the files hpt created in its data dir; settings files are never touched.
 func ownedFiles() []string {
 	var out []string
-	for _, n := range []string{"index.dc", "index.dc.tmp", "watcher.log", "dc.sock", "dc.sh", "dc.ps1"} {
+	for _, n := range []string{"index.hpt", "index.hpt.tmp", "watcher.log", "hpt.sock", "hpt.sh", "hpt.ps1"} {
 		if p := filepath.Join(config.DataDir(), n); fileExists(p) {
 			out = append(out, p)
 		}
@@ -120,7 +120,7 @@ func cmdUninstall(args []string) error {
 			return err
 		}
 	}
-	fmt.Println("Removed. To finish, run the installer with --uninstall (profile lines and the dc-helper binary).")
+	fmt.Println("Removed. To finish, run the installer with --uninstall (profile lines and the hpt-helper binary).")
 	return nil
 }
 

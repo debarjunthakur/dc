@@ -8,18 +8,18 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/debarjunthakur/dc/internal/config"
-	"github.com/debarjunthakur/dc/internal/index"
-	"github.com/debarjunthakur/dc/internal/ipc"
-	"github.com/debarjunthakur/dc/internal/service"
-	"github.com/debarjunthakur/dc/internal/watch"
+	"github.com/debarjunthakur/hpt/internal/config"
+	"github.com/debarjunthakur/hpt/internal/index"
+	"github.com/debarjunthakur/hpt/internal/ipc"
+	"github.com/debarjunthakur/hpt/internal/service"
+	"github.com/debarjunthakur/hpt/internal/watch"
 )
 
 // cmdIgnore adds folder names to the exclude file and drops those folders from the index.
 func cmdIgnore(names []string) error {
 	file := filepath.Join(config.SettingsDir(), "exclude")
 	if len(names) == 0 {
-		return fmt.Errorf("usage: dc ignore NAME...  (your ignored names are in %s)", file)
+		return fmt.Errorf("usage: hpt ignore NAME...  (your ignored names are in %s)", file)
 	}
 	for _, n := range names { // each must read back from the line-based file as the same name
 		if n == "" || n == "." || n == ".." || n != strings.TrimSpace(n) || strings.ContainsAny(n, "/\\\n\r") ||
@@ -44,7 +44,7 @@ func cmdIgnore(names []string) error {
 		return nil
 	}
 	if !service.Installed() {
-		fmt.Println("the watcher was stopped; start it again with: dc-helper watch")
+		fmt.Println("the watcher was stopped; start it again with: hpt-helper watch")
 		return nil
 	}
 	return service.Restart()

@@ -1,4 +1,4 @@
-// Package shell embeds the shell integration scripts so dc-helper can print them.
+// Package shell embeds the shell integration scripts so hpt-helper can print them.
 package shell
 
 import (
@@ -6,10 +6,10 @@ import (
 	"fmt"
 )
 
-//go:embed dc.sh
+//go:embed hpt.sh
 var posix string
 
-//go:embed dc.ps1
+//go:embed hpt.ps1
 var powershell string
 
 // Script returns the integration script for bash, zsh or powershell.

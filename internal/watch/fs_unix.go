@@ -69,8 +69,8 @@ func (w *fsWatcher) Close() error          { return w.fsw.Close() }
 func LimitHint() string {
 	if b, err := os.ReadFile("/proc/sys/fs/inotify/max_user_watches"); err == nil {
 		return "inotify watch limit (fs.inotify.max_user_watches=" + strings.TrimSpace(string(b)) + ") reached; " +
-			"new folders are found by a rescan every 2 minutes instead. To raise the limit (needs root, dc never does this): " +
-			"echo 'fs.inotify.max_user_watches=524288' | sudo tee /etc/sysctl.d/60-dc.conf && sudo sysctl --system"
+			"new folders are found by a rescan every 2 minutes instead. To raise the limit (needs root, hpt never does this): " +
+			"echo 'fs.inotify.max_user_watches=524288' | sudo tee /etc/sysctl.d/60-hpt.conf && sudo sysctl --system"
 	}
 	return "open file limit reached (each watched folder uses one file descriptor); " +
 		"new folders are found by a rescan every 2 minutes instead. Raise it with: ulimit -n 65536"

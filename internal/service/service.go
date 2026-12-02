@@ -1,9 +1,9 @@
 // Package service installs the watcher as a per-user background service.
 // No admin rights are needed on any platform.
 //
-//	Linux:   systemd user unit dc-watcher.service
-//	macOS:   launchd LaunchAgent io.github.debarjunthakur.dc-watcher
-//	Windows: Task Scheduler task "dc-watcher" (at logon, current user)
+//	Linux:   systemd user unit hpt-watcher.service
+//	macOS:   launchd LaunchAgent io.github.debarjunthakur.hpt-watcher
+//	Windows: Task Scheduler task "hpt-watcher" (at logon, current user)
 package service
 
 import (
@@ -13,14 +13,14 @@ import (
 )
 
 // Name is the service/task name users see.
-const Name = "dc-watcher"
+const Name = "hpt-watcher"
 
 // Label is the launchd label on macOS.
-const Label = "io.github.debarjunthakur.dc-watcher"
+const Label = "io.github.debarjunthakur.hpt-watcher"
 
 func systemdUnit(exe string) string {
 	return fmt.Sprintf(`[Unit]
-Description=dc folder index watcher
+Description=hpt folder index watcher
 
 [Service]
 ExecStart=%s watch
@@ -57,7 +57,7 @@ func launchdPlist(exe, log string) string {
 func taskXML(exe, user string) string {
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>dc folder index watcher</Description></RegistrationInfo>
+  <RegistrationInfo><Description>hpt folder index watcher</Description></RegistrationInfo>
   <Triggers>
     <LogonTrigger><Enabled>true</Enabled><UserId>%[2]s</UserId></LogonTrigger>
   </Triggers>

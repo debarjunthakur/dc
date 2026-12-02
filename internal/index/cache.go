@@ -14,12 +14,12 @@ import (
 
 // Cache file format (text, UTF-8):
 //
-//	dc-index 1
+//	hpt-index 1
 //	updated <unix seconds>
 //	root <path>        (zero or more)
 //	---
 //	<folder path>      (one per line, in sorted order)
-const magic = "dc-index 1"
+const magic = "hpt-index 1"
 
 // Save writes the index atomically (temp file, then rename).
 func (ix *Index) Save(path string) error {
@@ -79,13 +79,13 @@ func Load(path string) (*Index, error) {
 func parseHeader(ix *Index, s *string) error {
 	first, rest, _ := strings.Cut(*s, "\n")
 	if first != magic {
-		return errors.New("not a dc index file")
+		return errors.New("not a hpt index file")
 	}
 	*s = rest
 	for {
 		line, rest, found := strings.Cut(*s, "\n")
 		if !found {
-			return errors.New("truncated dc index file")
+			return errors.New("truncated hpt index file")
 		}
 		*s = rest
 		switch {

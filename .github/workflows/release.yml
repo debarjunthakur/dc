@@ -1,5 +1,5 @@
 name: release
-# Push a tag such as v1.0.0 to build dc-helper for all six targets and publish a GitHub Release
+# Push a tag such as v1.0.0 to build hpt-helper for all six targets and publish a GitHub Release
 # with the binaries and checksums.txt.
 on:
   push:
@@ -34,10 +34,10 @@ jobs:
             os=${t%/*}; arch=${t#*/}; ext=""
             [ "$os" = windows ] && ext=.exe
             export CGO_ENABLED=0 GOOS=$os GOARCH=$arch
-            go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o "dist/dc-helper_${os}_${arch}${ext}" ./cmd/dc-helper
+            go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o "dist/hpt-helper_${os}_${arch}${ext}" ./cmd/hpt-helper
             if [ "$os" = windows ]; then
               # GUI subsystem build: no console window flashes when Task Scheduler starts the watcher
-              go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=${GITHUB_REF_NAME}" -o "dist/dc-watcher_${os}_${arch}.exe" ./cmd/dc-helper
+              go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=${GITHUB_REF_NAME}" -o "dist/hpt-watcher_${os}_${arch}.exe" ./cmd/hpt-helper
             fi
           done
           cd dist && sha256sum * > checksums.txt && cat checksums.txt

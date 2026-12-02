@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           for t in windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
-            GOOS=${t%/*} GOARCH=${t#*/} go build -o /dev/null ./cmd/dc-helper
+            GOOS=${t%/*} GOARCH=${t#*/} go build -o /dev/null ./cmd/hpt-helper
           done
 
   shell-unix:
@@ -41,8 +41,8 @@ jobs:
       - name: Install zsh (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh
-      - run: bash test/shell/test_dc.sh bash
-      - run: zsh test/shell/test_dc.sh zsh
+      - run: bash test/shell/test_hpt.sh bash
+      - run: zsh test/shell/test_hpt.sh zsh
       - name: Installer (Linux, clean HOME, fake release)
         if: runner.os == 'Linux'
         run: bash test/linux/installer_test.sh
@@ -58,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           Install-Module Pester -MinimumVersion 5.5 -Force -Scope CurrentUser -SkipPublisherCheck
-          Invoke-Pester test/shell/dc.Tests.ps1 -CI
+          Invoke-Pester test/shell/hpt.Tests.ps1 -CI
       - name: Installer (PowerShell 7 and Windows PowerShell 5.1)
         shell: pwsh
         run: |

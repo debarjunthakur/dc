@@ -1,38 +1,38 @@
 #!/bin/sh
-# dc installer for macOS and Linux.
-#   curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh | sh
+# hpt installer for macOS and Linux.
+#   curl -fsSL https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/install.sh | sh
 #   ... | sh -s -- --manual      show and confirm each step, create no background service
-#   ... | sh -s -- --uninstall   remove everything dc installed
-#   ... | sh -s -- --update      replace an installed dc with the latest release (what dc --update runs)
+#   ... | sh -s -- --uninstall   remove everything hpt installed
+#   ... | sh -s -- --update      replace an installed hpt with the latest release (what hpt --update runs)
 # Options: --auto, --manual, --no-service (auto, but no background watcher), --update, --uninstall, --yes (skip questions, for scripts), --help
-# Environment: DC_BASE_URL (where releases live), DC_VERSION, DC_INSTALL_DIR, DC_ROOTS (colon separated)
+# Environment: HPT_BASE_URL (where releases live), HPT_VERSION, HPT_INSTALL_DIR, HPT_ROOTS (colon separated)
 # Needs no admin rights. Questions are read from the terminal, so piping into sh works.
 set -eu
 
-REPO=${DC_REPO:-debarjunthakur/dc}
-if [ -n "${DC_BASE_URL:-}" ]; then BASE=$DC_BASE_URL
-elif [ -n "${DC_VERSION:-}" ]; then BASE=https://github.com/$REPO/releases/download/$DC_VERSION
+REPO=${HPT_REPO:-debarjunthakur/hpt}
+if [ -n "${HPT_BASE_URL:-}" ]; then BASE=$HPT_BASE_URL
+elif [ -n "${HPT_VERSION:-}" ]; then BASE=https://github.com/$REPO/releases/download/$HPT_VERSION
 else BASE=https://github.com/$REPO/releases/latest/download; fi
-BIN_DIR=${DC_INSTALL_DIR:-$HOME/.local/bin}
-MARK_BEGIN='# >>> dc (directory commander) >>>'
-MARK_END='# <<< dc <<<'
+BIN_DIR=${HPT_INSTALL_DIR:-$HOME/.local/bin}
+MARK_BEGIN='# >>> hpt >>>'
+MARK_END='# <<< hpt <<<'
 
 MODE=""      # auto | manual | uninstall
 ASSUME_YES=0
 NO_SERVICE=0
 
 say()  { printf '%s\n' "$*"; }
-fail() { printf 'dc installer: %s\n' "$*" >&2; exit 1; }
+fail() { printf 'hpt installer: %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-dc installer for macOS and Linux
-  curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh | sh
+hpt installer for macOS and Linux
+  curl -fsSL https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/install.sh | sh
   ... | sh -s -- --manual      show and confirm each step, create no background service
-  ... | sh -s -- --uninstall   remove everything dc installed
-  ... | sh -s -- --update      replace an installed dc with the latest release (what dc --update runs)
+  ... | sh -s -- --uninstall   remove everything hpt installed
+  ... | sh -s -- --update      replace an installed hpt with the latest release (what hpt --update runs)
 Options: --auto, --manual, --no-service (auto, but no background watcher), --update, --uninstall, --yes (skip questions, for scripts), --help
-Environment: DC_BASE_URL, DC_VERSION, DC_INSTALL_DIR, DC_ROOTS (colon separated)
+Environment: HPT_BASE_URL, HPT_VERSION, HPT_INSTALL_DIR, HPT_ROOTS (colon separated)
 EOF
 }
 
@@ -66,7 +66,7 @@ choose_mode() {
   [ -n "$MODE" ] && return
   if [ "$ASSUME_YES" -eq 1 ]; then MODE=auto; return; fi
   have_tty || fail "no terminal to ask on; re-run with --auto --yes (or --manual --yes)"
-  printf 'Install dc automatically, or step by step?\n  [a] Auto    - install, set up the shell, and start the background watcher\n  [m] Manual  - show each command and run it only when you say so; no background service\nChoose [a/m]: ' >/dev/tty
+  printf 'Install hpt automatically, or step by step?\n  [a] Auto    - install, set up the shell, and start the background watcher\n  [m] Manual  - show each command and run it only when you say so; no background service\nChoose [a/m]: ' >/dev/tty
   read -r answer </dev/tty || fail "no answer"
   case $answer in a|A|auto|Auto) MODE=auto ;; m|M|manual|Manual) MODE=manual ;; *) fail "nothing changed: please answer a or m" ;; esac
 }
@@ -84,8 +84,8 @@ detect_platform() {
     aarch64|arm64) ARCH=arm64 ;;
     *) fail "unsupported CPU $(uname -m) (need amd64 or arm64)" ;;
   esac
-  ASSET=dc-helper_${OS}_${ARCH}
-  if [ "$OS" = darwin ]; then DATA_DIR=$HOME/Library/Application\ Support/dc; else DATA_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/dc; fi
+  ASSET=hpt-helper_${OS}_${ARCH}
+  if [ "$OS" = darwin ]; then DATA_DIR=$HOME/Library/Application\ Support/hpt; else DATA_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/hpt; fi
 }
 
 fetch() { # fetch URL DEST
@@ -117,11 +117,11 @@ verify_sum() {
 
 # --- profile editing: one marked block, replaced rather than duplicated --------
 
-remove_block() { # remove_block FILE
+remove_block() { # remove_block FILE [BEGIN END]
   [ -f "$1" ] || return 0
-  awk -v b="$MARK_BEGIN" -v e="$MARK_END" '$0 == b { skip = 1 } !skip { print } $0 == e { skip = 0 }' "$1" > "$1.dc-tmp"
-  cat "$1.dc-tmp" > "$1" # cat keeps the file's permissions and symlinks
-  rm -f "$1.dc-tmp"
+  awk -v b="${2:-$MARK_BEGIN}" -v e="${3:-$MARK_END}" '$0 == b { skip = 1 } !skip { print } $0 == e { skip = 0 }' "$1" > "$1.hpt-tmp"
+  cat "$1.hpt-tmp" > "$1" # cat keeps the file's permissions and symlinks
+  rm -f "$1.hpt-tmp"
 }
 
 add_block() { # add_block FILE
@@ -129,7 +129,7 @@ add_block() { # add_block FILE
   {
     printf '%s\n' "$MARK_BEGIN"
     printf 'case ":$PATH:" in *":%s:"*) ;; *) PATH="%s:$PATH" ;; esac\n' "$BIN_DIR" "$BIN_DIR"
-    printf '[ -f "%s/dc.sh" ] && . "%s/dc.sh"\n' "$DATA_DIR" "$DATA_DIR"
+    printf '[ -f "%s/hpt.sh" ] && . "%s/hpt.sh"\n' "$DATA_DIR" "$DATA_DIR"
     printf '%s\n' "$MARK_END"
   } >> "$1"
 }
@@ -140,6 +140,73 @@ profile_files() {
   # macOS Terminal starts bash as a login shell, which reads .bash_profile rather than .bashrc
   { [ "$OS" = darwin ] && [ -f "$HOME/.bash_profile" ]; } && printf '%s\n' "$HOME/.bash_profile"
   return 0
+}
+
+# --- the old name: hpt used to be called dc -----------------------------------
+
+OLD_BEGIN='# >>> dc (directory commander) >>>'
+OLD_END='# <<< dc <<<'
+
+old_paths() {
+  OLD_SETTINGS=${DC_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dc}
+  if [ "$OS" = darwin ]; then OLD_DATA=$HOME/Library/Application\ Support/dc; else OLD_DATA=${XDG_CONFIG_HOME:-$HOME/.config}/dc; fi
+}
+
+old_binaries() {
+  for f in "$HOME/.local/bin/dc-helper" "$BIN_DIR/dc-helper"; do [ -f "$f" ] && printf '%s
+' "$f"; done | sort -u
+}
+
+old_service_files() {
+  for f in "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/dc-watcher.service" "$HOME/Library/LaunchAgents/io.github.debarjunthakur.dc-watcher.plist"; do
+    [ -f "$f" ] && printf '%s
+' "$f"
+  done
+  return 0
+}
+
+old_profiles() {
+  for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.profile"; do
+    [ -f "$f" ] && grep -qF "$OLD_BEGIN" "$f" && printf '%s
+' "$f"
+  done
+  return 0
+}
+
+old_settings_files() {
+  for n in roots exclude commands; do [ -f "$OLD_SETTINGS/$n" ] && printf '%s
+' "$OLD_SETTINGS/$n"; done
+  return 0
+}
+
+old_list() {
+  old_binaries
+  old_service_files
+  old_profiles | sed 's/$/ (the dc lines in it)/'
+  old_settings_files | sed 's/$/ (copied to hpt, and kept)/'
+}
+
+copy_old_settings() {
+  mkdir -p "$SETTINGS_DIR" || return 1
+  old_settings_files | while IFS= read -r f; do
+    to=$SETTINGS_DIR/${f##*/}
+    [ -e "$to" ] || cp "$f" "$to"
+  done
+}
+
+remove_old() {
+  old_binaries | while IFS= read -r f; do # the old program removes its own service and cache
+    [ -x "$f" ] && { "$f" --uninstall --yes </dev/null || say "  (old dc could not remove everything)"; }
+  done
+  if [ -n "$(old_service_files)" ]; then
+    if [ "$OS" = darwin ]; then launchctl bootout "gui/$(id -u)/io.github.debarjunthakur.dc-watcher" 2>/dev/null || true
+    else systemctl --user disable --now dc-watcher.service 2>/dev/null || true; fi
+    old_service_files | while IFS= read -r f; do rm -f "$f"; done
+  fi
+  old_profiles | while IFS= read -r f; do remove_block "$f" "$OLD_BEGIN" "$OLD_END"; done
+  old_binaries | while IFS= read -r f; do rm -f "$f"; done
+  rm -f "$OLD_DATA/dc.sh" "$OLD_DATA/dc.ps1" "$OLD_DATA/index.dc" "$OLD_DATA/watcher.log" "$OLD_DATA/dc.sock"
+  rmdir "$OLD_DATA" 2>/dev/null || true
 }
 
 # --- install ------------------------------------------------------------------
@@ -161,56 +228,70 @@ step() {
 }
 
 steps() {
-  step "Create $BIN_DIR for the dc-helper program" "mkdir -p \"$BIN_DIR\""
-  step "Download dc-helper for $OS/$ARCH from $BASE" "fetch \"$BASE/$ASSET\" \"$TMP/$ASSET\" && fetch \"$BASE/checksums.txt\" \"$TMP/checksums.txt\""
+  step "Create $BIN_DIR for the hpt-helper program" "mkdir -p \"$BIN_DIR\""
+  step "Download hpt-helper for $OS/$ARCH from $BASE" "fetch \"$BASE/$ASSET\" \"$TMP/$ASSET\" && fetch \"$BASE/checksums.txt\" \"$TMP/checksums.txt\""
   step "Verify the download's SHA-256 checksum (aborts on mismatch)" "verify_sum \"$TMP/$ASSET\" \"$ASSET\" \"$TMP/checksums.txt\""
-  step "Install dc-helper into $BIN_DIR" "install -m 755 \"$TMP/$ASSET\" \"$BIN_DIR/dc-helper\""
-  step "Write the dc shell function to $DATA_DIR/dc.sh" "mkdir -p \"$DATA_DIR\" && \"$BIN_DIR/dc-helper\" init bash > \"$DATA_DIR/dc.sh\""
+  step "Install hpt-helper into $BIN_DIR" "install -m 755 \"$TMP/$ASSET\" \"$BIN_DIR/hpt-helper\""
+  step "Write the hpt shell function to $DATA_DIR/hpt.sh" "mkdir -p \"$DATA_DIR\" && \"$BIN_DIR/hpt-helper\" init bash > \"$DATA_DIR/hpt.sh\""
   for f in $(profile_files); do
-    step "Add the dc block (PATH + shell function) to $f, once" "add_block \"$f\""
+    step "Add the hpt block (PATH + shell function) to $f, once" "add_block \"$f\""
   done
-  if [ -n "${DC_ROOTS:-}" ]; then
-    step "Save the folders to index (DC_ROOTS) to $SETTINGS_DIR/roots" "mkdir -p \"$SETTINGS_DIR\" && printf '%s\\n' \"\$DC_ROOTS\" | tr ':' '\\n' > \"$SETTINGS_DIR/roots\""
+  if [ -n "${HPT_ROOTS:-}" ]; then
+    step "Save the folders to index (HPT_ROOTS) to $SETTINGS_DIR/roots" "mkdir -p \"$SETTINGS_DIR\" && printf '%s\\n' \"\$HPT_ROOTS\" | tr ':' '\\n' > \"$SETTINGS_DIR/roots\""
   fi
-  step "Build the first folder index" "\"$BIN_DIR/dc-helper\" scan"
+  [ "$MIGRATE" -eq 1 ] && step "Copy your dc roots/exclude/commands files to $SETTINGS_DIR (nothing is overwritten)" "copy_old_settings"
+  step "Build the first folder index" "\"$BIN_DIR/hpt-helper\" scan"
   if [ "$MODE" = auto ] && [ "$NO_SERVICE" -eq 0 ]; then
-    step "Start the background watcher so new folders appear on their own" "\"$BIN_DIR/dc-helper\" service install || say '  (could not create the service; run dc-helper scan to refresh the index by hand)'"
+    step "Start the background watcher so new folders appear on their own" "\"$BIN_DIR/hpt-helper\" service install || say '  (could not create the service; run hpt-helper scan to refresh the index by hand)'"
   fi
+  [ "$MIGRATE" -eq 1 ] && step "Remove the old dc install (service, profile lines, program)" "remove_old"
+  return 0
 }
 
 roots_text() {
-  if [ -n "${DC_ROOTS:-}" ]; then printf '%s' "$DC_ROOTS"; else printf '%s (your home folder; change it in %s/roots)' "$HOME" "${SETTINGS_DIR:-~/.config/dc}"; fi
+  if [ -n "${HPT_ROOTS:-}" ]; then printf '%s' "$HPT_ROOTS"; else printf '%s (your home folder; change it in %s/roots)' "$HOME" "${SETTINGS_DIR:-~/.config/hpt}"; fi
 }
 
 service_text() {
-  if [ "$OS" = darwin ]; then printf 'launchd LaunchAgent io.github.debarjunthakur.dc-watcher in ~/Library/LaunchAgents'
-  else printf 'systemd user service dc-watcher.service (systemctl --user enable --now)'; fi
+  if [ "$OS" = darwin ]; then printf 'launchd LaunchAgent io.github.debarjunthakur.hpt-watcher in ~/Library/LaunchAgents'
+  else printf 'systemd user service hpt-watcher.service (systemctl --user enable --now)'; fi
 }
 
 do_install() {
   detect_platform
-  SETTINGS_DIR=${DC_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/dc}
+  SETTINGS_DIR=${HPT_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hpt}
   choose_mode
+  old_paths
+  MIGRATE=0
+  OLD=$(old_list)
   say ""
+  if [ -n "$OLD" ]; then
+    say "Found an old dc install (hpt is its new name):"
+    printf '%s
+' "$OLD" | sed 's/^/  - /'
+    say ""
+    [ "$MODE" = manual ] && MIGRATE=1 # manual mode asks before each step anyway
+  fi
   if [ "$MODE" = auto ]; then
-    say "dc will do the following (no admin rights needed):"
+    say "hpt will do the following (no admin rights needed):"
     say "  Folders indexed: $(roots_text)"
     say "  Background watcher: $(service_text)"
     say "  Undo everything later: re-run this installer with --uninstall"
-    TMP=/tmp/dc-install; PHASE=plan; steps
+    TMP=/tmp/hpt-install; PHASE=plan; steps
     say ""
     ask "Go ahead? [y/N] " || { say "Nothing was changed."; exit 0; }
+    if [ -n "$OLD" ] && ask "Remove it (service, profile lines, program) and copy its settings to hpt? [y/N] "; then MIGRATE=1; fi
   else
     say "Manual mode: each step below is shown first and runs only if you say yes."
-    say "No background service is created, so new folders will not appear until you run: dc-helper scan"
+    say "No background service is created, so new folders will not appear until you run: hpt-helper scan"
   fi
   TMP=$(mktemp -d)
   PHASE=run; steps
   rm -rf "$TMP"
   say ""
-  say "Done. Open a new terminal (or run: . \"$DATA_DIR/dc.sh\") and try: dc --help"
+  say "Done. Open a new terminal (or run: . \"$DATA_DIR/hpt.sh\") and try: hpt --help"
   if [ "$MODE" = manual ]; then
-    say "Reminder: new folders appear only after you run: dc-helper scan   (or start the watcher: dc-helper service install)"
+    say "Reminder: new folders appear only after you run: hpt-helper scan   (or start the watcher: hpt-helper service install)"
   fi
   case ":$PATH:" in *":$BIN_DIR:"*) ;; *) say "Note: $BIN_DIR is added to PATH by your profile; new shells will have it." ;; esac
 }
@@ -219,24 +300,27 @@ do_install() {
 
 do_update() {
   detect_platform
-  helper=$BIN_DIR/dc-helper
-  [ -x "$helper" ] || fail "no dc-helper in $BIN_DIR; run the installer without --update"
+  helper=$BIN_DIR/hpt-helper
+  if [ ! -x "$helper" ]; then
+    [ -n "$(old_paths; old_binaries)" ] && fail "dc has been renamed to hpt: run the installer without --update to move over"
+    fail "no hpt-helper in $BIN_DIR; run the installer without --update"
+  fi
   TMP=$(mktemp -d)
   trap 'rm -rf "$TMP"' EXIT
   fetch "$BASE/checksums.txt" "$TMP/checksums.txt" || fail "could not download checksums.txt from $BASE"
   if [ "$(sha256_of "$helper")" = "$(listed_sum "$ASSET" "$TMP/checksums.txt")" ]; then
-    say "dc is already up to date ($("$helper" --version))"
+    say "hpt is already up to date ($("$helper" --version))"
     return 0
   fi
   say "Downloading $ASSET from $BASE"
   fetch "$BASE/$ASSET" "$TMP/$ASSET" || fail "could not download $ASSET"
   verify_sum "$TMP/$ASSET" "$ASSET" "$TMP/checksums.txt"
   install -m 755 "$TMP/$ASSET" "$helper" || fail "could not replace $helper"
-  mkdir -p "$DATA_DIR" && "$helper" init bash > "$DATA_DIR/dc.sh" || fail "could not write $DATA_DIR/dc.sh"
+  mkdir -p "$DATA_DIR" && "$helper" init bash > "$DATA_DIR/hpt.sh" || fail "could not write $DATA_DIR/hpt.sh"
   if "$helper" service status | grep -q 'installed: true'; then
-    "$helper" service install || say "  (could not restart the watcher; run: dc-helper service restart)"
+    "$helper" service install || say "  (could not restart the watcher; run: hpt-helper service restart)"
   fi
-  say "Updated to $("$helper" --version). Open a new terminal to load the new dc function."
+  say "Updated to $("$helper" --version). Open a new terminal to load the new hpt function."
 }
 
 # --- uninstall ----------------------------------------------------------------
@@ -244,19 +328,19 @@ do_update() {
 do_uninstall() {
   detect_platform
   say "This will remove:"
-  say "  - the background watcher (service) and the index cache, via dc-helper --uninstall"
+  say "  - the background watcher (service) and the index cache, via hpt-helper --uninstall"
   for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.profile"; do
-    [ -f "$f" ] && grep -qF "$MARK_BEGIN" "$f" && say "  - the dc lines in $f"
+    [ -f "$f" ] && grep -qF "$MARK_BEGIN" "$f" && say "  - the hpt lines in $f"
   done
-  [ -e "$BIN_DIR/dc-helper" ] && say "  - $BIN_DIR/dc-helper"
-  say "  - $DATA_DIR/dc.sh"
+  [ -e "$BIN_DIR/hpt-helper" ] && say "  - $BIN_DIR/hpt-helper"
+  say "  - $DATA_DIR/hpt.sh"
   say "Your roots/exclude/commands files stay where they are."
   ask "Remove all of this? [y/N] " || { say "Nothing was changed."; exit 0; }
-  if [ -x "$BIN_DIR/dc-helper" ]; then "$BIN_DIR/dc-helper" --uninstall --yes || say "  (dc-helper could not remove everything; see above)"; fi
+  if [ -x "$BIN_DIR/hpt-helper" ]; then "$BIN_DIR/hpt-helper" --uninstall --yes || say "  (hpt-helper could not remove everything; see above)"; fi
   for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.profile"; do remove_block "$f"; done
-  rm -f "$BIN_DIR/dc-helper" "$DATA_DIR/dc.sh"
+  rm -f "$BIN_DIR/hpt-helper" "$DATA_DIR/hpt.sh"
   rmdir "$DATA_DIR" 2>/dev/null || true
-  say "dc is removed. Open a new terminal to drop the dc function from running shells."
+  say "hpt is removed. Open a new terminal to drop the hpt function from running shells."
 }
 
 case $MODE in

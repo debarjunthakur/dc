@@ -7,19 +7,19 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/debarjunthakur/dc"
+	"github.com/debarjunthakur/hpt"
 )
 
-// Command is one "dc NAME TARGET" command.
+// Command is one "hpt NAME TARGET" command.
 type Command struct {
-	Name  string `json:"name"`  // the word typed after dc
+	Name  string `json:"name"`  // the word typed after hpt
 	Run   string `json:"run"`   // program and arguments, split on spaces, run inside the folder
 	About string `json:"about"` // one line saying what it does
 }
 
 // builtinCommands parses _.json. Unknown fields are errors so a typo cannot pass the tests.
 func builtinCommands() ([]Command, error) {
-	dec := json.NewDecoder(bytes.NewReader(dc.CommandsJSON))
+	dec := json.NewDecoder(bytes.NewReader(hpt.CommandsJSON))
 	dec.DisallowUnknownFields()
 	var list []Command
 	if err := dec.Decode(&list); err != nil {

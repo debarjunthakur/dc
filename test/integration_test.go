@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/debarjunthakur/dc/internal/ipc"
-	"github.com/debarjunthakur/dc/internal/watch"
+	"github.com/debarjunthakur/hpt/internal/ipc"
+	"github.com/debarjunthakur/hpt/internal/watch"
 )
 
 var excludes = map[string]bool{"node_modules": true, ".git": true}
@@ -27,7 +27,7 @@ type sandbox struct {
 // shortDir keeps the socket path under macOS's ~104-byte limit, which t.TempDir() (test name in the path) exceeds.
 func shortDir(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "dc")
+	dir, err := os.MkdirTemp("", "hpt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,14 +38,14 @@ func shortDir(t *testing.T) string {
 func newSandbox(t *testing.T) *sandbox {
 	t.Helper()
 	root := t.TempDir()
-	t.Setenv("DC_DATA_DIR", shortDir(t))
+	t.Setenv("HPT_DATA_DIR", shortDir(t))
 	for _, d := range []string{"work/alpha/src", "work/beta", "home/projects/gamma", "node_modules/pkg"} {
 		os.MkdirAll(filepath.Join(root, d), 0o755)
 	}
 	s := &sandbox{t: t, root: root, done: make(chan error, 1)}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.stop = cancel
-	d := &watch.Daemon{Roots: []string{root}, Excludes: excludes, CachePath: filepath.Join(os.Getenv("DC_DATA_DIR"), "index.dc"), Logf: t.Logf}
+	d := &watch.Daemon{Roots: []string{root}, Excludes: excludes, CachePath: filepath.Join(os.Getenv("HPT_DATA_DIR"), "index.hpt"), Logf: t.Logf}
 	go func() { s.done <- d.Run(ctx) }()
 	deadline := time.Now().Add(5 * time.Second)
 	for !ipc.Running() {
@@ -148,20 +148,20 @@ func TestCachePersistsAfterStop(t *testing.T) {
 	s.stop()
 	<-s.done
 	s.done <- nil // keep Cleanup from blocking
-	data, err := os.ReadFile(filepath.Join(os.Getenv("DC_DATA_DIR"), "index.dc"))
+	data, err := os.ReadFile(filepath.Join(os.Getenv("HPT_DATA_DIR"), "index.hpt"))
 	if err != nil || !strings.Contains(string(data), "persisted") {
 		t.Fatalf("cache missing the new folder: %v", err)
 	}
 }
 
-// buildHelper compiles dc-helper once for the CLI tests.
+// buildHelper compiles hpt-helper once for the CLI tests.
 func buildHelper(t *testing.T) string {
 	t.Helper()
-	exe := filepath.Join(t.TempDir(), "dc-helper")
+	exe := filepath.Join(t.TempDir(), "hpt-helper")
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
-	out, err := exec.Command("go", "build", "-o", exe, "../cmd/dc-helper").CombinedOutput()
+	out, err := exec.Command("go", "build", "-o", exe, "../cmd/hpt-helper").CombinedOutput()
 	if err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
@@ -172,7 +172,7 @@ func TestCLIWithoutWatcherReadsCache(t *testing.T) {
 	exe := buildHelper(t)
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, "one", "wanted"), 0o755)
-	env := append(os.Environ(), "DC_DATA_DIR="+t.TempDir(), "DC_ROOTS="+root)
+	env := append(os.Environ(), "HPT_DATA_DIR="+t.TempDir(), "HPT_ROOTS="+root)
 	run := func(args ...string) (string, error) {
 		cmd := exec.Command(exe, args...)
 		cmd.Env = env
@@ -209,7 +209,7 @@ func TestCLIIgnore(t *testing.T) {
 	}
 	file := filepath.Join(settings, "exclude")
 	os.WriteFile(file, []byte("# mine\nbackups"), 0o644) // no trailing newline
-	env := append(os.Environ(), "DC_DATA_DIR="+shortDir(t), "DC_CONFIG_DIR="+settings, "DC_ROOTS="+root)
+	env := append(os.Environ(), "HPT_DATA_DIR="+shortDir(t), "HPT_CONFIG_DIR="+settings, "HPT_ROOTS="+root)
 	run := func(args ...string) (string, error) {
 		cmd := exec.Command(exe, args...)
 		cmd.Env = env

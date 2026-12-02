@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/Microsoft/go-winio"
-	"github.com/debarjunthakur/dc/internal/config"
+	"github.com/debarjunthakur/hpt/internal/config"
 )
 
 // Address is the named pipe name. It is derived from the data dir so each
@@ -17,7 +17,7 @@ import (
 func Address() string {
 	h := fnv.New32a()
 	h.Write([]byte(config.DataDir()))
-	return fmt.Sprintf(`\\.\pipe\dc-%08x`, h.Sum32())
+	return fmt.Sprintf(`\\.\pipe\hpt-%08x`, h.Sum32())
 }
 
 func dial(timeout time.Duration) (net.Conn, error) {

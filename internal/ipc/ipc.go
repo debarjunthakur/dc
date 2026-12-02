@@ -1,4 +1,4 @@
-// Package ipc connects the dc-helper client to a running watcher.
+// Package ipc connects the hpt-helper client to a running watcher.
 // Unix: a Unix domain socket in the data dir. Windows: a named pipe.
 // Protocol: one request line "verb<TAB>argument", reply lines, then close.
 package ipc

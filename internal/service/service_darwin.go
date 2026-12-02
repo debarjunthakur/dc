@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/debarjunthakur/dc/internal/config"
+	"github.com/debarjunthakur/hpt/internal/config"
 )
 
 // Describe says what Install will create, for the installer's confirmation list.

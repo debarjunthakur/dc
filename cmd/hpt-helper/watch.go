@@ -8,8 +8,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/debarjunthakur/dc/internal/config"
-	"github.com/debarjunthakur/dc/internal/watch"
+	"github.com/debarjunthakur/hpt/internal/config"
+	"github.com/debarjunthakur/hpt/internal/watch"
 )
 
 const maxLogBytes = 1 << 20
@@ -31,7 +31,7 @@ func cmdWatch() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	logger.Printf("dc-helper %s starting", version)
+	logger.Printf("hpt-helper %s starting", version)
 	if err := d.Run(ctx); err != nil {
 		logger.Printf("stopped: %v", err)
 		return fmt.Errorf("watch: %w", err)

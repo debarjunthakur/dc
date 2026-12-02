@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/debarjunthakur/dc/internal/index"
+	"github.com/debarjunthakur/hpt/internal/index"
 )
 
 func TestDebounceBatchesAndDedupes(t *testing.T) {

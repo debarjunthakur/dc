@@ -51,7 +51,7 @@ func TestBuiltinCommandsFileIsValid(t *testing.T) {
 
 func TestCommandsFileOverridesAndAdds(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("DC_CONFIG_DIR", dir)
+	t.Setenv("HPT_CONFIG_DIR", dir)
 	// a byte-order mark, as Windows PowerShell writes it
 	os.WriteFile(filepath.Join(dir, "commands"), []byte("\ufeffidea\r\n# note\nnano=-l\nclaude=\nsubl = -n  .\n"), 0o644)
 	list, err := Commands()

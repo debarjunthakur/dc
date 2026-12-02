@@ -137,7 +137,7 @@ func TestScanExclusionsAndSymlinks(t *testing.T) {
 
 func TestCacheRoundTrip(t *testing.T) {
 	ix := fixture()
-	path := filepath.Join(t.TempDir(), "sub", "index.dc")
+	path := filepath.Join(t.TempDir(), "sub", "index.hpt")
 	if err := ix.Save(path); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestCacheRoundTrip(t *testing.T) {
 
 func TestCacheRejectsGarbageAndTruncation(t *testing.T) {
 	dir := t.TempDir()
-	for name, body := range map[string]string{"garbage": "hello\n", "truncated": "dc-index 1\nupdated 1\nroot /r\n", "empty": ""} {
+	for name, body := range map[string]string{"garbage": "hello\n", "truncated": "hpt-index 1\nupdated 1\nroot /r\n", "empty": ""} {
 		f := filepath.Join(dir, name)
 		os.WriteFile(f, []byte(body), 0o644)
 		if _, err := Load(f); err == nil {
@@ -163,7 +163,7 @@ func TestCacheRejectsGarbageAndTruncation(t *testing.T) {
 		}
 	}
 	unsorted := filepath.Join(dir, "unsorted")
-	os.WriteFile(unsorted, []byte("dc-index 1\nupdated 1\n---\n"+p("b")+"\n"+p("a")+"\n"), 0o644)
+	os.WriteFile(unsorted, []byte("hpt-index 1\nupdated 1\n---\n"+p("b")+"\n"+p("a")+"\n"), 0o644)
 	ix, err := Load(unsorted)
 	if err != nil || ix.Entries[0].Name != "a" {
 		t.Fatalf("unsorted cache should be re-sorted: %v %v", err, ix)

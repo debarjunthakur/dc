@@ -5,10 +5,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/debarjunthakur/dc/internal/config"
-	"github.com/debarjunthakur/dc/internal/index"
-	"github.com/debarjunthakur/dc/internal/ipc"
-	"github.com/debarjunthakur/dc/internal/watch"
+	"github.com/debarjunthakur/hpt/internal/config"
+	"github.com/debarjunthakur/hpt/internal/index"
+	"github.com/debarjunthakur/hpt/internal/ipc"
+	"github.com/debarjunthakur/hpt/internal/watch"
 )
 
 // cmdLookup answers query and complete: from the watcher if it runs, else from the cache file.
@@ -58,7 +58,7 @@ func cmdStatus() error {
 	fmt.Println("cache:  ", config.CachePath())
 	lines, err := ipc.Request("status", "")
 	if err != nil {
-		fmt.Println("watcher: not running (new folders appear after `dc-helper scan`)")
+		fmt.Println("watcher: not running (new folders appear after `hpt-helper scan`)")
 		return nil
 	}
 	fmt.Println("watcher: running")

@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/debarjunthakur/dc/internal/index"
+	"github.com/debarjunthakur/hpt/internal/index"
 )
 
 var words = []string{"src", "app", "lib", "docs", "api", "web", "core", "utils", "test", "build", "assets", "models",
@@ -27,7 +27,7 @@ func main() {
 	keep := flag.Bool("keep", false, "keep the tree afterwards")
 	flag.Parse()
 
-	root, err := os.MkdirTemp(*dir, "dc-bench-")
+	root, err := os.MkdirTemp(*dir, "hpt-bench-")
 	check(err)
 	if !*keep {
 		defer os.RemoveAll(root)
@@ -42,7 +42,7 @@ func main() {
 	scan := time.Since(start)
 	fmt.Printf("scan:           %d folders in %s\n", len(ix.Entries), scan.Round(time.Millisecond))
 
-	cache := filepath.Join(root, "..", filepath.Base(root)+".dc")
+	cache := filepath.Join(root, "..", filepath.Base(root)+".hpt")
 	defer os.Remove(cache)
 	start = time.Now()
 	check(ix.Save(cache))

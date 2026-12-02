@@ -33,7 +33,7 @@ func (f *fakeWatcher) Close() error          { return nil }
 // shortDir keeps the socket path under macOS's ~104-byte limit, which t.TempDir() (test name in the path) exceeds.
 func shortDir(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "dc")
+	dir, err := os.MkdirTemp("", "hpt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,8 +43,8 @@ func shortDir(t *testing.T) string {
 
 func startDaemon(t *testing.T, h hooks, root string) *Daemon {
 	t.Helper()
-	t.Setenv("DC_DATA_DIR", shortDir(t))
-	d := &Daemon{Roots: []string{root}, Excludes: map[string]bool{}, CachePath: filepath.Join(t.TempDir(), "index.dc"), hooks: h}
+	t.Setenv("HPT_DATA_DIR", shortDir(t))
+	d := &Daemon{Roots: []string{root}, Excludes: map[string]bool{}, CachePath: filepath.Join(t.TempDir(), "index.hpt"), hooks: h}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- d.Run(ctx) }()
