@@ -97,6 +97,15 @@ Every choice I made without asking, with the reason. Measurements come from this
 53. **Tools are found the way your shell finds them.** In Git Bash the helper asks `sh` first and lets it `cd` and run the tool, so extension-less scripts (`vi`, personal wrappers) keep winning over a Windows program of the same name. In PowerShell a `.ps1` on PATH is the fallback. PowerShell functions and aliases are no longer usable as commands: a command must be a program or script on PATH, as the README says.
 54. **A tool that cannot be started** exits 127 and does not ask about changing folder.
 
+## Several folders (0.3.0)
+
+66. **A tab runs `hpt-helper tab FILE`.** The folder, arguments, `PATH`, shell and hint travel in a one-time file in the data folder (`jobs/`, mode 0600, deleted when read, swept after a day). Launchers therefore never see a path they could read as syntax: Windows Terminal splits on `;` even inside quotes ([terminal#13264](https://github.com/microsoft/terminal/issues/13264)). Only `PATH` (and Git Bash's `MSYSTEM`) is carried over, so no other environment variable, which may hold a secret, is written to disk.
+67. **The current terminal is detected by what it sets** (`TMUX`, `ZELLIJ`, `STY`, `TERM_PROGRAM`, `WEZTERM_PANE`, `KITTY_WINDOW_ID`, `WT_SESSION`, `GNOME_TERMINAL_SCREEN`, `KONSOLE_VERSION`; XFCE Terminal sets nothing, so its process is looked for). `TERM_PROGRAM` is believed first, because the others are inherited by terminals started from them. Over SSH only the multiplexers apply.
+68. **Terminal.app gets windows, not tabs:** a tab means sending keystrokes, which needs the Accessibility permission and can type into the wrong window.
+69. **A strategy that fails hands the remaining folders to the next,** so no folder opens twice. Terminals that stay running are given 300 ms to refuse.
+70. **`"gui": true` in `_.json`** marks programs that open their own window (`code`); they run once per folder. Commands you add yourself are treated as terminal programs.
+71. **Recording happens after every folder and choice is settled** and before anything starts, so a cancelled command records nothing.
+
 ## Resume (0.3.0)
 
 63. **`resume` in `_.json` is the whole command**, checked against `claude --help` (2.1.334) and `opencode --help` (2.2.7), and for the tools not installed here against the official docs: [Codex](https://developers.openai.com/codex/cli/features) (`codex resume --last`) and [Antigravity](https://antigravity.google/docs/cli/commands/resume) (`agy --continue`). A command is an agent only if it has one.

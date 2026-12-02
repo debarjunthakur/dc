@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/debarjunthakur/hpt/internal/config"
+	"github.com/debarjunthakur/hpt/internal/launch"
 	"github.com/debarjunthakur/hpt/internal/picker"
 	"github.com/debarjunthakur/hpt/internal/state"
 )
@@ -21,6 +22,7 @@ const usage = `usage: hpt                      go to the home folder
        hpt COMMAND TARGET       run COMMAND in TARGET (code, claude, opencode, ...; list: hpt-helper commands)
        hpt resume NAME          go on with the last agent session in NAME
        hpt resume               pick from the folders you used agents in
+       hpt COMMAND A B C        one tab or window each (also: hpt resume A B C)
        hpt ignore NAME...       never index folders called NAME (hpt ignore AppData)
        hpt PATH                 same as cd PATH (hpt .., hpt ../.., hpt ~, hpt -, hpt /abs/path)
        hpt cd PATH              the same, spelled out
@@ -40,6 +42,7 @@ type App struct {
 	Defaults    string // file of remembered folder choices
 	Recent      string // file of the agents last used per folder
 	Installed   func(program string) bool
+	Open        func([]launch.Job) []launch.Job // tabs or windows; returns those it could not open
 
 	Lookup   func(name string) []string
 	Commands func() ([]config.Command, error)
@@ -112,8 +115,10 @@ func (a *App) command(name string, targets []string, mode string, forget bool) (
 		return a.resumeRecent(agents(list), mode)
 	}
 	if len(targets) > 1 {
-		a.fail("hpt: too many arguments\n%s", strings.TrimSuffix(usage, "\n"))
-		return "", 1
+		if resuming {
+			cmd = config.Command{Name: "resume"}
+		}
+		return a.several(cmd, agents(list), targets, mode, forget)
 	}
 	dir, ok := a.resolveFor(name, targets[0], forget)
 	if !ok {

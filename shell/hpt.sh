@@ -42,7 +42,8 @@ _hpt_update() {
 
 hpt() {
   [ -n "${ZSH_VERSION-}" ] && setopt localoptions shwordsplit
-  local flags="" i=$# tmp dir tty=0 rc dest
+  local flags="" i=$# tmp dir tty=0 rc dest shell=${BASH-}
+  [ -n "${ZSH_VERSION-}" ] && shell=$(command -v zsh)
   while [ "$i" -gt 0 ]; do # pull --cd/--no-cd out, keep the other arguments in order
     case $1 in
       --update) _hpt_update; return ;;
@@ -72,10 +73,10 @@ hpt() {
   # everything else is hpt-helper's job; it names a folder in $tmp when this shell should go there
   tmp=$(command mktemp) || return 1
   [ -t 0 ] && tty=1
-  _hpt_helper run --cd-file "$tmp" --tty "$tty" $flags "$@"
-  rc=$?
+  rc=0
+  _hpt_helper run --cd-file "$tmp" --tty "$tty" --shell "$shell" $flags "$@" || rc=$?
   dir=""
-  IFS= read -r dir <"$tmp"
+  IFS= read -r dir <"$tmp" || true # an empty file: stay put (and survive set -e)
   command rm -f "$tmp"
   if [ -n "$dir" ]; then builtin cd -- "$dir" || return 1; fi
   return $rc

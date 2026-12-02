@@ -1,7 +1,10 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 
 	"golang.org/x/term"
 
@@ -15,12 +18,12 @@ import (
 
 // cmdRun is what the shell functions call:
 //
-//	hpt-helper run --cd-file FILE [--error-file FILE] [--tty 0|1] <the user's arguments>
+//	hpt-helper run --cd-file FILE [--error-file FILE] [--tty 0|1] [--shell PATH] <the user's arguments>
 //
 // The folder the shell should change to, if any, is written to the cd file.
 // PowerShell passes an error file so it can report errors the PowerShell way.
 func cmdRun(args []string) error {
-	options := map[string]string{"--cd-file": "", "--error-file": "", "--tty": ""}
+	options := map[string]string{"--cd-file": "", "--error-file": "", "--tty": "", "--shell": ""}
 	for len(args) >= 2 {
 		if _, ours := options[args[0]]; !ours {
 			break
@@ -41,6 +44,7 @@ func cmdRun(args []string) error {
 		Installed:   launch.Available,
 	}
 	a.Pick = func(title string, items []string) (int, bool) { return picker.Pick(os.Stdin, os.Stderr, title, items) }
+	a.Open = func(jobs []launch.Job) []launch.Job { return openTabs(jobs, a.Interactive, options["--shell"]) }
 	if path := options["--error-file"]; path != "" {
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0o600)
 		if err != nil {
@@ -56,6 +60,43 @@ func cmdRun(args []string) error {
 		}
 	}
 	return exitCode(code)
+}
+
+// openTabs gives each job a tab or window and returns those it could not.
+func openTabs(jobs []launch.Job, interactive bool, shell string) []launch.Job {
+	self, err := os.Executable()
+	if err != nil {
+		return jobs
+	}
+	for i := range jobs {
+		jobs[i].Path, jobs[i].Msys, jobs[i].Shell = os.Getenv("PATH"), os.Getenv("MSYSTEM"), shell
+	}
+	rest, err := launch.Open(launch.Plan(launch.SystemEnv(interactive), self), jobs, filepath.Join(config.DataDir(), "jobs"), launch.RunStep)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "hpt:", err)
+	}
+	return rest
+}
+
+// cmdTab is what runs inside a new tab or window: "hpt-helper tab [--console] FILE".
+func cmdTab(args []string) error {
+	if len(args) > 1 && args[0] == "--console" {
+		if err := launch.UseConsole(); err != nil {
+			return err
+		}
+		args = args[1:]
+	}
+	if len(args) != 1 {
+		return fmt.Errorf("usage: hpt-helper tab [--console] FILE")
+	}
+	err := launch.Tab(args[0], os.Stderr)
+	var exit exitCode
+	if err != nil && !errors.As(err, &exit) {
+		fmt.Fprintln(os.Stderr, "hpt:", err)
+		fmt.Fprint(os.Stderr, "Press Enter to close.")
+		picker.ReadLine(os.Stdin) // a window that vanishes hides the reason
+	}
+	return nil
 }
 
 // exitCode carries a status to main without skipping deferred closes.

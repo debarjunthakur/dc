@@ -133,6 +133,26 @@ hpt does not install these tools: the program must already be on your PATH. Term
 - A line in your `commands` file changes how a command *starts*, never its resume command.
 - `resume` is a reserved word: reach a folder of that name with `hpt ./resume` or `hpt cd resume`.
 
+### Several folders at once
+
+```sh
+hpt claude api web infra     # one tab or window each
+hpt resume api web infra     # each with the agent you last used there
+hpt code api web             # editors open their own windows
+```
+
+Every folder and choice is settled first: if one is not found, or you cancel a list, nothing opens. Your current shell stays where it is, so `--cd` is refused here.
+
+Terminal tools get the first of these that works:
+
+1. Inside tmux, zellij or screen: a new window or tab each.
+2. Tabs in the terminal you are in (see [Supported shells and terminals](#supported-shells-and-terminals)).
+3. A desktop session, not over SSH: new windows.
+4. tmux installed: a new session with one window each, attached.
+5. Always: one after another in this terminal, naming the next and offering to stop.
+
+A tab stays open with a shell in that folder when the tool exits. The tool sees the `PATH` of the shell you typed in (so npm-installed tools are found); other environment variables are whatever a new tab normally gets.
+
 ### Remembering your choice
 
 When several folders match `hpt COMMAND NAME` and you pick one, hpt asks:

@@ -64,7 +64,7 @@ function Invoke-HptRun([string[]]$Arguments) {
     $errorFile = [IO.Path]::GetTempFileName()
     try {
         $tty = if (Test-HptInteractive) { '1' } else { '0' }
-        & (Get-HptHelper) run --cd-file $cdFile --error-file $errorFile --tty $tty @Arguments
+        & (Get-HptHelper) run --cd-file $cdFile --error-file $errorFile --tty $tty --shell (Get-Process -Id $PID).Path @Arguments
         $code = $LASTEXITCODE
         $dir = [IO.File]::ReadAllText($cdFile).TrimEnd("`r", "`n")
         $message = [IO.File]::ReadAllText($errorFile).TrimEnd("`r", "`n")

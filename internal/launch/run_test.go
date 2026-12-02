@@ -14,7 +14,13 @@ import (
 func TestMain(m *testing.M) {
 	if out := os.Getenv("HPT_TEST_CHILD"); out != "" {
 		wd, _ := os.Getwd()
-		os.WriteFile(out, []byte(wd+"|"+strings.Join(os.Args[1:], ",")), 0o644)
+		flags := os.O_CREATE | os.O_WRONLY | os.O_TRUNC
+		if os.Getenv("HPT_TEST_APPEND") != "" {
+			flags = os.O_CREATE | os.O_WRONLY | os.O_APPEND
+		}
+		f, _ := os.OpenFile(out, flags, 0o644)
+		f.WriteString(wd + "|" + strings.Join(os.Args[1:], ",") + "\n")
+		f.Close()
 		code, _ := strconv.Atoi(os.Getenv("HPT_TEST_EXIT"))
 		os.Exit(code)
 	}
@@ -38,7 +44,7 @@ func TestRunStartsTheToolInTheFolder(t *testing.T) {
 		t.Fatalf("code %d, err %v", code, err)
 	}
 	b, _ := os.ReadFile(out)
-	wd, args, _ := strings.Cut(string(b), "|")
+	wd, args, _ := strings.Cut(strings.TrimSpace(string(b)), "|")
 	a, _ := os.Stat(wd)
 	d, _ := os.Stat(dir)
 	if !os.SameFile(a, d) || args != "one,two three" {

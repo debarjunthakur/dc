@@ -48,7 +48,7 @@ func newFixture(t *testing.T) *fixture {
 		Lookup: func(name string) []string { return found[name] },
 		Commands: func() ([]config.Command, error) {
 			return []config.Command{
-				{Name: "code", Run: "code ."},
+				{Name: "code", Run: "code .", GUI: true},
 				{Name: "claude", Run: "claude", Resume: "claude --continue"},
 				{Name: "codex", Run: "codex", Resume: "codex resume --last"},
 				{Name: "agy", Run: "agy", Resume: "agy --continue"},
@@ -159,9 +159,6 @@ func TestCommandErrors(t *testing.T) {
 	f := newFixture(t)
 	f.check([]string{"frobnicate", "alpha"}, 1, "")
 	f.says("hpt: unknown command 'frobnicate'. Known commands: cd ignore code claude codex agy resume")
-	f.check([]string{"code", "alpha", "gamma"}, 1, "")
-	f.says("hpt: too many arguments")
-	f.says("usage: hpt")
 	if len(f.runs) != 0 {
 		t.Errorf("nothing should run: %v", f.runs)
 	}

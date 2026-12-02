@@ -30,6 +30,9 @@ for c in code nano vi claude opencode codex agy extra; do
   chmod +x "$T/bin/$c"
 done
 export PATH="$T/bin:$PATH"
+# as over SSH: several folders can never open real tabs or windows while testing
+export SSH_CONNECTION=test
+unset TMUX STY ZELLIJ
 
 pass=0; fail=0
 ok()   { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; }
@@ -86,7 +89,17 @@ check "--no-cd leaves directory" "$FX/plain" "$(in_shell 'hpt code alpha --no-cd
 out=$(in_shell 'hpt frobnicate alpha')
 case $out in *"unknown command 'frobnicate'"*"cd ignore code nano vi claude opencode"*) ok "unknown command lists known commands" ;; *) bad "unknown command message" "$out" ;; esac
 check "unknown command exits non-zero" "1" "$(in_shell 'hpt frobnicate alpha >/dev/null 2>&1; echo $?' | tail -1)"
-check "too many arguments is an error" "1" "$(in_shell 'hpt code alpha beta >/dev/null 2>&1; echo $?' | tail -1)"
+in_shell 'hpt code alpha beta' >/dev/null
+check "hpt code A B opens each folder" "code|$(cd "$T/fx/work/alpha" && pwd)|.
+code|$(cd "$T/fx/work/beta" && pwd)|." "$(cat "$LOG")"
+in_shell 'hpt claude alpha beta' >/dev/null
+check "hpt claude A B with no way to open tabs: one after another" "claude|$(cd "$T/fx/work/alpha" && pwd)|
+claude|$(cd "$T/fx/work/beta" && pwd)|" "$(cat "$LOG")"
+check "works in a shell with set -eu (a failed command still reports its status)" "after 0 1" "$(in_shell 'set -eu; hpt code alpha >/dev/null; a=$?; b=0; hpt nosuchfolder >/dev/null 2>&1 || b=$?; echo "after $a $b"' | tail -1)"
+check "several folders leave this shell where it was" "$FX/plain" "$(in_shell 'hpt claude alpha beta >/dev/null 2>&1; pwd -W 2>/dev/null || pwd' | tail -1)"
+check "--cd with several folders is an error" "1" "$(in_shell 'hpt --cd code alpha beta >/dev/null 2>&1; echo $?' | tail -1)"
+in_shell 'hpt claude alpha nosuchfolder' >/dev/null
+check "one folder not found: nothing is opened" "" "$(cat "$LOG")"
 printf '# my commands\nextra\nnano=-l\nemptyargs=\n' > "$T/config/commands"
 in_shell 'hpt extra alpha' >/dev/null
 check "commands file adds a command (default arg .)" "extra|$(cd "$T/fx/work/alpha" && pwd)|." "$(cat "$LOG")"
@@ -100,7 +113,7 @@ check "hpt resume NAME continues the last agent there" "claude|$(cd "$T/fx/work/
 in_shell 'hpt codex alpha; hpt code alpha; hpt resume alpha' >/dev/null
 check "an editor does not replace the recorded agent" "codex|$(cd "$T/fx/work/alpha" && pwd)|resume --last" "$(tail -1 "$LOG")"
 check "resume with --cd goes there too" "$FX/work/alpha" "$(in_shell 'hpt resume alpha --cd >/dev/null; pwd -W 2>/dev/null || pwd' | tail -1)"
-out=$(in_shell 'hpt resume beta; echo $?')
+out=$(in_shell 'hpt resume code; echo $?')
 case $out in *"no agent recorded"*1) ok "non-interactive resume without a record is an error" ;; *) bad "resume without record" "$out" ;; esac
 out=$(in_shell 'hpt resume')
 case $out in *"work/alpha  (codex)"*|*'work\alpha  (codex)'*) ok "bare resume non-interactive lists recent folders" ;; *) bad "bare resume list" "$out" ;; esac
@@ -108,6 +121,21 @@ printf '#!/bin/sh\nexit 4\n' > "$T/bin/codex"
 out=$(in_shell 'hpt resume alpha; echo "rc=$?"')
 case $out in *"To start fresh: hpt codex alpha"*"rc=4") ok "a failed resume says how to start fresh and passes the status on" ;; *) bad "failed resume" "$out" ;; esac
 printf '#!/bin/sh\necho "codex|$(pwd)|$*" >> "%s"\n' "$LOG" > "$T/bin/codex"
+
+if command -v tmux >/dev/null 2>&1; then
+  echo "== $SH: tmux =="
+  : > "$LOG"
+  export TMUX_TMPDIR=$T/tmux
+  mkdir -p "$TMUX_TMPDIR"
+  tmux -f /dev/null new-session -d -s hpt-test -x 200 -y 50 "$SH -c \". '$ROOT/shell/hpt.sh'; hpt claude alpha beta; sleep 20\""
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ "$(wc -l < "$LOG")" -ge 2 ] && break; sleep 0.3; done
+  check "inside tmux: a window per folder, each in its folder" "claude|$(cd "$T/fx/work/alpha" && pwd)|
+claude|$(cd "$T/fx/work/beta" && pwd)|" "$(sort "$LOG")"
+  sleep 1
+  check "the windows stay open after the tool exits" "3" "$(tmux list-windows -t hpt-test | wc -l | tr -d ' ')"
+  tmux kill-server
+  unset TMUX_TMPDIR
+fi
 
 echo "== $SH: ignore =="
 mkdir -p "$T/fx/junk/inside"

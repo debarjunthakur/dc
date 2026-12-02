@@ -165,13 +165,27 @@ Describe 'hpt.ps1' {
             Ran | Should -Be ("codex|" + (Join-Path $script:fx 'work\alpha') + "|resume --last")
         }
         It 'without a record, a script gets an error' {
-            { Hpt-Strict resume beta } | Should -Throw '*no agent recorded*'
+            { Hpt-Strict resume code } | Should -Throw '*no agent recorded*'
         }
         It 'bare hpt resume picks a recent folder' {
             hpt claude beta
             Set-Content $script:log '' -NoNewline
             (Invoke-Typed 'hpt resume' '1', 'y').Here | Should -Be (Join-Path $script:fx 'work\beta')
             Ran | Should -Be ("claude|" + (Join-Path $script:fx 'work\beta') + "|--continue")
+        }
+    }
+
+    Describe 'several folders' {
+        BeforeAll { $env:SSH_CONNECTION = 'test' } # as over SSH: no real tabs or windows while testing
+        AfterAll { Remove-Item env:SSH_CONNECTION -ErrorAction SilentlyContinue }
+        It 'hpt claude A B runs in each and leaves the shell alone' {
+            hpt claude alpha beta
+            @(Get-Content $script:log | ForEach-Object { $_.Trim() } | Where-Object { $_ }) | Should -Be @(
+                ("claude|" + (Join-Path $script:fx 'work\alpha') + "|"), ("claude|" + (Join-Path $script:fx 'work\beta') + "|"))
+            Here | Should -Be (Join-Path $script:fx 'plain')
+        }
+        It '--cd with several folders is an error' {
+            { Hpt-Strict --cd code alpha beta } | Should -Throw '*--cd*'
         }
     }
 

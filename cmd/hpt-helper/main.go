@@ -71,6 +71,8 @@ func run(args []string) error {
 		return cmdCommands()
 	case "run": // what the shell function calls
 		return cmdRun(rest)
+	case "tab": // inside a tab opened for "hpt COMMAND A B"
+		return cmdTab(rest)
 	case "watch":
 		return cmdWatch()
 	case "status":

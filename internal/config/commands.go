@@ -18,6 +18,8 @@ type Command struct {
 	// Resume is the whole command that continues the last session in the folder.
 	// Only commands that have it count as agents.
 	Resume string `json:"resume,omitempty"`
+	// GUI programs open their own window and return, so several folders need no tabs.
+	GUI bool `json:"gui,omitempty"`
 }
 
 // builtinCommands parses _.json. Unknown fields are errors so a typo cannot pass the tests.
@@ -52,7 +54,7 @@ func Commands() ([]Command, error) {
 		}
 		c := Command{Name: name, Run: strings.Join(strings.Fields(name+" "+args), " "), About: "from your commands file"}
 		if i, ok := at[name]; ok {
-			c.Resume = list[i].Resume // your line says how to run it, not how to resume it
+			c.Resume, c.GUI = list[i].Resume, list[i].GUI // your line says how to run it, not what it is
 			list[i] = c
 		} else {
 			at[name] = len(list)
