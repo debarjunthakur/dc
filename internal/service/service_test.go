@@ -1,6 +1,8 @@
 package service
 
 import (
+	"encoding/xml"
+	"io"
 	"strings"
 	"testing"
 )
@@ -15,6 +17,21 @@ func TestGeneratedDefinitions(t *testing.T) {
 		for _, want := range wants {
 			if !strings.Contains(got, want) {
 				t.Errorf("missing %q in:\n%s", want, got)
+			}
+		}
+	}
+}
+
+func TestGeneratedXMLIsWellFormed(t *testing.T) {
+	for name, doc := range map[string]string{"launchd plist": launchdPlist("/u/a & b/dc-helper", "/u/log"), "task xml": taskXML(`C:/a & b/dc-watcher.exe`, `PC/me`)} {
+		dec := xml.NewDecoder(strings.NewReader(doc))
+		dec.Strict = false
+		dec.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil } // the UTF-16 header is applied when the file is written
+		for {
+			if _, err := dec.Token(); err == io.EOF {
+				break
+			} else if err != nil {
+				t.Fatalf("%s: %v", name, err)
 			}
 		}
 	}

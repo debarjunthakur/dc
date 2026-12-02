@@ -163,6 +163,7 @@ func (d *Daemon) apply(paths []string) {
 		fi, err := os.Lstat(p)
 		switch {
 		case err == nil && fi.IsDir():
+			d.watchOne(p) // watch before scanning so nothing created in between is missed
 			subtrees = append(subtrees, p)
 			found = append(found, index.Walk([]string{p}, d.Excludes)...)
 		case err == nil: // a plain file or symlink: nothing to index

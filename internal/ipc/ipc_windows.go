@@ -25,5 +25,6 @@ func dial(timeout time.Duration) (net.Conn, error) {
 }
 
 func listen() (net.Listener, error) {
-	return winio.ListenPipe(Address(), nil)
+	// Only the owning user (and SYSTEM) may connect; the default ACL lets other users read the pipe.
+	return winio.ListenPipe(Address(), &winio.PipeConfig{SecurityDescriptor: "D:P(A;;GA;;;OW)(A;;GA;;;SY)"})
 }

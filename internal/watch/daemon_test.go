@@ -89,6 +89,7 @@ func TestCatchUpScanAfterSleep(t *testing.T) {
 		TickEvery: 20 * time.Millisecond,
 	}, root)
 
+	time.Sleep(200 * time.Millisecond) // let the start-up catch-up scan finish first
 	os.Mkdir(filepath.Join(root, "made-while-asleep"), 0o755)
 	time.Sleep(100 * time.Millisecond)
 	if queryHas(d, "made-while-asleep") {
