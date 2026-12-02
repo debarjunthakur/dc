@@ -24,10 +24,21 @@ type sandbox struct {
 	done chan error
 }
 
+// shortDir keeps the socket path under macOS's ~104-byte limit, which t.TempDir() (test name in the path) exceeds.
+func shortDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "dc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return dir
+}
+
 func newSandbox(t *testing.T) *sandbox {
 	t.Helper()
 	root := t.TempDir()
-	t.Setenv("DC_DATA_DIR", t.TempDir())
+	t.Setenv("DC_DATA_DIR", shortDir(t))
 	for _, d := range []string{"work/alpha/src", "work/beta", "home/projects/gamma", "node_modules/pkg"} {
 		os.MkdirAll(filepath.Join(root, d), 0o755)
 	}
