@@ -23,12 +23,21 @@ const (
 	degradedRescan = 2 * time.Minute
 )
 
+// Timing and platform hooks that tests replace; zero values mean the defaults above.
+type hooks struct {
+	NewWatcher     func(roots []string, excludes map[string]bool) (Watcher, error)
+	Clock          func() time.Time
+	TickEvery      time.Duration
+	DegradedRescan time.Duration
+}
+
 // Daemon keeps the index current and answers lookups over IPC.
 type Daemon struct {
 	Roots     []string
 	Excludes  map[string]bool
 	CachePath string
 	Logf      func(format string, args ...any)
+	hooks
 
 	mu       sync.RWMutex
 	ix       *index.Index
@@ -51,7 +60,11 @@ func (d *Daemon) Run(ctx context.Context) error {
 		return err
 	}
 	defer l.Close()
-	w, err := New(d.Roots, d.Excludes)
+	newWatcher := d.NewWatcher
+	if newWatcher == nil {
+		newWatcher = New
+	}
+	w, err := newWatcher(d.Roots, d.Excludes)
 	if err != nil {
 		return err
 	}
@@ -77,10 +90,20 @@ func (d *Daemon) loadCache() {
 }
 
 func (d *Daemon) loop(ctx context.Context, batches <-chan []string, l net.Listener) error {
-	tick := time.NewTicker(tickEvery)
+	every, degradedEvery, clock := d.TickEvery, d.DegradedRescan, d.Clock
+	if every == 0 {
+		every = tickEvery
+	}
+	if degradedEvery == 0 {
+		degradedEvery = degradedRescan
+	}
+	if clock == nil {
+		clock = time.Now
+	}
+	tick := time.NewTicker(every)
 	defer tick.Stop()
 	save := time.NewTimer(saveDelay)
-	last, lastDegraded := time.Now().Round(0), time.Now()
+	last, lastDegraded := clock().Round(0), clock()
 	for {
 		select {
 		case <-ctx.Done():
@@ -96,15 +119,16 @@ func (d *Daemon) loop(ctx context.Context, batches <-chan []string, l net.Listen
 		case <-save.C:
 			d.save()
 			save.Reset(saveDelay)
-		case now := <-tick.C:
-			if gap := now.Round(0).Sub(last); gap > wakeGap {
+		case <-tick.C:
+			now := clock().Round(0) // Round(0) drops the monotonic reading, which stops during sleep
+			if gap := now.Sub(last); gap > wakeGap {
 				d.Logf("woke after %s: catch-up scan", gap.Round(time.Second))
 				go d.rescan()
-			} else if d.isDegraded() && time.Since(lastDegraded) > degradedRescan {
-				lastDegraded = time.Now()
+			} else if d.isDegraded() && now.Sub(lastDegraded) > degradedEvery {
+				lastDegraded = now
 				go d.rescan()
 			}
-			last = now.Round(0)
+			last = now
 		}
 	}
 }
