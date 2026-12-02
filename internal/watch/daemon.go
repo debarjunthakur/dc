@@ -146,10 +146,11 @@ func (d *Daemon) rescan() {
 	defer d.rescanMu.Unlock()
 	fresh := index.Scan(d.Roots, d.Excludes)
 	d.mu.Lock()
+	old := d.ix.Entries
 	d.ix = fresh
 	d.dirty = true
 	d.mu.Unlock()
-	d.watchAll(fresh.Entries)
+	d.watchAll(index.Added(old, fresh.Entries)) // everything older is already watched
 }
 
 // apply handles one debounced batch of changed paths.
@@ -196,12 +197,30 @@ func prune(paths []string) []string {
 
 var sep = string(os.PathSeparator)
 
+// watchAll watches folders shallowest first, so the top of every root is covered
+// within moments even when a huge tree takes many seconds to finish.
 func (d *Daemon) watchAll(es []index.Entry) {
-	for _, e := range es {
+	for _, e := range byDepth(es) {
 		if !d.watchOne(e.Path) {
 			return
 		}
 	}
+}
+
+func byDepth(es []index.Entry) []index.Entry {
+	var buckets [][]index.Entry
+	for _, e := range es {
+		depth := strings.Count(e.Path, sep)
+		for len(buckets) <= depth {
+			buckets = append(buckets, nil)
+		}
+		buckets[depth] = append(buckets[depth], e)
+	}
+	out := make([]index.Entry, 0, len(es))
+	for _, b := range buckets {
+		out = append(out, b...)
+	}
+	return out
 }
 
 func (d *Daemon) watchPaths(paths []string) {

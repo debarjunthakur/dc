@@ -175,3 +175,18 @@ func TestSkipsNamesWithNewlines(t *testing.T) {
 		t.Fatal("newline names must be skipped")
 	}
 }
+
+func TestAddedFindsOnlyNewEntries(t *testing.T) {
+	prev := New(nil, []string{p("a"), p("b"), p("x", "c")}).Entries
+	cur := New(nil, []string{p("a"), p("b"), p("b2"), p("x", "c"), p("y", "a")}).Entries
+	var got []string
+	for _, e := range Added(prev, cur) {
+		got = append(got, e.Path)
+	}
+	if want := []string{p("y", "a"), p("b2")}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Added = %v, want %v", got, want)
+	}
+	if n := len(Added(cur, cur)); n != 0 {
+		t.Fatalf("nothing is new, got %d", n)
+	}
+}

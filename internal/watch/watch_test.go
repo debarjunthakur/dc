@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/debarjunthakur/dc/internal/index"
 )
 
 func TestDebounceBatchesAndDedupes(t *testing.T) {
@@ -71,5 +73,17 @@ func TestPruneDropsDescendants(t *testing.T) {
 	got := prune([]string{j("/a", "b", "c"), j("/a"), j("/ab"), j("/a", "b")})
 	if want := []string{j("/a"), j("/ab")}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("prune = %v, want %v", got, want)
+	}
+}
+
+func TestByDepthPutsShallowFoldersFirst(t *testing.T) {
+	j := filepath.Join
+	es := []index.Entry{{Name: "c", Path: j("/r", "a", "b", "c")}, {Name: "a", Path: j("/r", "a")}, {Name: "b", Path: j("/r", "a", "b")}, {Name: "z", Path: j("/r", "z")}}
+	var got []string
+	for _, e := range byDepth(es) {
+		got = append(got, e.Name)
+	}
+	if want := []string{"a", "z", "b", "c"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("byDepth = %v, want %v", got, want)
 	}
 }

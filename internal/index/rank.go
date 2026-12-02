@@ -1,7 +1,8 @@
 package index
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"strings"
 )
 
@@ -53,13 +54,14 @@ type hit struct {
 	path  string
 	name  string
 	score int // lower is better; only fuzzy uses it
+	depth int // number of separators in the path
 }
 
 func (ix *Index) tierMatches(tier int, leaf, parent string) []hit {
 	var hits []hit
 	add := func(e Entry, score int) {
 		if parentMatches(e.Path, parent) {
-			hits = append(hits, hit{e.Path, e.Name, score})
+			hits = append(hits, hit{path: e.Path, name: e.Name, score: score, depth: strings.Count(e.Path, sep)})
 		}
 	}
 	switch tier {
@@ -120,22 +122,20 @@ func subsequenceSpan(name, q string) (int, bool) {
 }
 
 func sortHits(hits []hit, tier int, leaf string) {
-	sort.SliceStable(hits, func(i, j int) bool {
-		a, b := hits[i], hits[j]
-		if tier == tierExact {
+	slices.SortFunc(hits, func(a, b hit) int {
+		if tier == tierExact { // a folder spelled exactly like the query beats a case variant
 			if ca, cb := Leaf(a.path) == leaf, Leaf(b.path) == leaf; ca != cb {
-				return ca
+				if ca {
+					return -1
+				}
+				return 1
 			}
 		}
-		if a.score != b.score {
-			return a.score < b.score
-		}
-		if da, db := strings.Count(a.path, sep), strings.Count(b.path, sep); da != db {
-			return da < db
-		}
-		if len(a.name) != len(b.name) {
-			return len(a.name) < len(b.name)
-		}
-		return a.path < b.path
+		return cmp.Or(
+			cmp.Compare(a.score, b.score),
+			cmp.Compare(a.depth, b.depth),
+			cmp.Compare(len(a.name), len(b.name)),
+			cmp.Compare(a.path, b.path),
+		)
 	})
 }
