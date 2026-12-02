@@ -38,7 +38,7 @@ type App struct {
 	Commands func() ([]config.Command, error)
 	Exec     func(dir string, argv []string) (int, error)
 	Ignore   func(names []string) error
-	Pick     func(items []string) (int, bool) // nil: a numbered list on Err
+	Pick     func(title string, items []string) (int, bool) // nil: a numbered list on Err
 }
 
 // Run handles the user's arguments. cd is the folder the shell should change to
@@ -162,18 +162,18 @@ func (a *App) resolve(target string) (string, bool) {
 		a.fail("hpt: several folders match; run interactively to choose:\n  %s", strings.Join(found, "\n  "))
 		return "", false
 	}
-	i, ok := a.pick(found)
+	i, ok := a.pick(fmt.Sprintf("Several folders match '%s':", target), found)
 	if !ok {
 		return "", false
 	}
 	return found[i], true
 }
 
-func (a *App) pick(items []string) (int, bool) {
+func (a *App) pick(title string, items []string) (int, bool) {
 	if a.Pick != nil {
-		return a.Pick(items)
+		return a.Pick(title, items)
 	}
-	return picker.Numbered(a.In, a.Err, items)
+	return picker.Numbered(a.In, a.Err, title, items)
 }
 
 func (a *App) fail(format string, args ...any) {

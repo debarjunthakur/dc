@@ -29,7 +29,8 @@ func ReadLine(r io.Reader) (line string, ok bool) {
 
 // Numbered is the picker that works in any terminal. Enter or anything that is
 // not a listed number cancels.
-func Numbered(in io.Reader, out io.Writer, items []string) (int, bool) {
+func Numbered(in io.Reader, out io.Writer, title string, items []string) (int, bool) {
+	fmt.Fprintln(out, title)
 	for i, it := range items {
 		fmt.Fprintf(out, "%3d) %s\n", i+1, it)
 	}

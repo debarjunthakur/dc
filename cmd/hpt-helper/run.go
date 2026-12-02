@@ -2,9 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
-	"slices"
-	"strings"
 
 	"golang.org/x/term"
 
@@ -12,6 +9,7 @@ import (
 	"github.com/debarjunthakur/hpt/internal/config"
 	"github.com/debarjunthakur/hpt/internal/ipc"
 	"github.com/debarjunthakur/hpt/internal/launch"
+	"github.com/debarjunthakur/hpt/internal/picker"
 	"github.com/debarjunthakur/hpt/internal/watch"
 )
 
@@ -39,9 +37,7 @@ func cmdRun(args []string) error {
 		Exec:        launch.Run,
 		Ignore:      cmdIgnore,
 	}
-	if fzf, err := exec.LookPath("fzf"); err == nil {
-		a.Pick = func(items []string) (int, bool) { return pickFzf(fzf, items) }
-	}
+	a.Pick = func(title string, items []string) (int, bool) { return picker.Pick(os.Stdin, os.Stderr, title, items) }
 	if path := options["--error-file"]; path != "" {
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0o600)
 		if err != nil {
@@ -71,16 +67,4 @@ func lookup(name string) []string {
 		lines = lookupCache("query", f)
 	}
 	return lines
-}
-
-func pickFzf(fzf string, items []string) (int, bool) {
-	cmd := exec.Command(fzf, "--height=40%", "--reverse", "--prompt=hpt> ")
-	cmd.Stdin = strings.NewReader(strings.Join(items, "\n") + "\n")
-	cmd.Stderr = os.Stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return 0, false
-	}
-	i := slices.Index(items, strings.TrimRight(string(out), "\r\n"))
-	return i, i >= 0
 }

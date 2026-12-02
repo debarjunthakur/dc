@@ -1,6 +1,7 @@
 """Run a shell snippet under a pseudo-terminal and answer its prompts.
 
 usage: pty_run.py SHELL SNIPPET [ANSWER ...]
+An ANSWER starting "raw:" is sent as it is, with backslash escapes (for keys and mouse reports).
 With SNIPPET "-i" it starts an interactive shell and the ANSWERs are the lines typed into it.
 Each ANSWER is sent (followed by Enter, unless it is Ctrl-C) once the shell has been
 quiet for a moment, i.e. when it is waiting for input. Output is printed on exit.
@@ -35,7 +36,11 @@ def main():
             quiet_since = time.time()
         elif answers and time.time() - quiet_since > 0.4:
             answer = answers.pop(0)
-            os.write(fd, answer.encode() if answer == "\x03" else (answer + "\n").encode())
+            if answer.startswith("raw:"):
+                data = answer[4:].encode("latin-1").decode("unicode_escape").encode("latin-1")
+            else:
+                data = answer.encode() if answer == "\x03" else (answer + "\n").encode()
+            os.write(fd, data)
             quiet_since = time.time()
         elif not answers and time.time() - quiet_since > 5:
             os.kill(pid, 9)  # stuck waiting for input nobody will give

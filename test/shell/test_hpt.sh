@@ -18,6 +18,7 @@ if [ -z "${HPT_HELPER:-}" ]; then
 fi
 export HPT_HELPER HPT_DATA_DIR=$T/data HPT_CONFIG_DIR=$T/config HPT_ROOTS=$T/fx
 mkdir -p "$T"/fx/{work/alpha,work/beta,home/projects/gamma,other/gamma,code,plain/deeper} "$T/notindexed" "$T/bin" "$T/config"
+mkdir -p "$T"/fx/many/m{01,02,03,04,05,06,07,08,09,10,11,12}/delta
 mkdir "$T/data"
 "$HPT_HELPER" scan >/dev/null
 mkdir "$T/fx/plain/later" # created after the scan: only reachable as a path
@@ -116,7 +117,10 @@ rm "$T/bin/curl"
 
 echo "== $SH: interactive (pty) =="
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import pty' 2>/dev/null; then
+  export TERM=xterm
   pty() { : > "$LOG"; (cd "$T/fx/plain" && python3 "$HERE/pty_run.py" "$SH" ". '$ROOT/shell/hpt.sh'; $1" "${@:2}"); }
+  # keys NAME FOLDER INPUT: type INPUT (escapes allowed) into the picker and see where the shell ends up
+  keys() { check "$1" "$2" "$(pty 'hpt gamma; echo; pwd' "raw:$3" | lastline)"; }
   lastline() { tail -1 | tr -d '\r'; }
   check "y after hpt code NAME changes directory" "$FX/work/alpha" "$(pty 'hpt code alpha; pwd' 'y' | lastline)"
   check "n leaves the directory" "$FX/plain" "$(pty 'hpt code alpha; pwd' 'n' | lastline)"
@@ -125,13 +129,30 @@ if command -v python3 >/dev/null 2>&1 && python3 -c 'import pty' 2>/dev/null; th
   case $(pty 'hpt code alpha; pwd' 'n') in *"Do you want that location opened in this shell session as well? [y/N]"*) ok "question text" ;; *) bad "question text" "missing" ;; esac
   case $(pty 'hpt nano .; pwd') in *"Do you want"*) bad "no question when the target is the current folder" "asked" ;; *) ok "no question when the target is the current folder" ;; esac
   check "--cd does not ask" "$FX/work/alpha" "$(pty 'hpt --cd code alpha; pwd' | lastline)"
-  check "picker: choose 2 (shallower match is listed first)" "$FX/home/projects/gamma" "$(pty 'hpt gamma; pwd' '2' | lastline)"
-  check "picker: Enter cancels" "$FX/plain" "$(pty 'hpt gamma; pwd' '' | lastline)"
-  check "picker: invalid input cancels" "$FX/plain" "$(pty 'hpt gamma; pwd' '9' | lastline)"
-  out=$(cd "$T/fx/plain" && python3 "$HERE/pty_run.py" "$SH" -i ". '$ROOT/shell/hpt.sh'" "cd '$T/fx/plain'" "hpt gamma" $'\x03' 'echo "NOW=$(pwd)"' "exit" | tr -d '\r' | grep -a '^NOW=' | tail -1)
+  check "numbered prompt (TERM=dumb): choose 2" "$FX/home/projects/gamma" "$(TERM=dumb pty 'hpt gamma; pwd' '2' | lastline)"
+  check "numbered prompt (TERM=dumb): Enter cancels" "$FX/plain" "$(TERM=dumb pty 'hpt gamma; pwd' '' | lastline)"
+  check "numbered prompt (TERM=dumb): invalid input cancels" "$FX/plain" "$(TERM=dumb pty 'hpt gamma; pwd' '9' | lastline)"
+  first=$FX/other/gamma second=$FX/home/projects/gamma
+  keys "picker: Enter takes the highlighted row" "$first" '\r'
+  keys "picker: Down arrow" "$second" '\x1b[B\r'
+  keys "picker: Down then Up" "$first" '\x1b[B\x1b[A\r'
+  keys "picker: j" "$second" 'j\r'
+  keys "picker: number key" "$second" '2\r'
+  keys "picker: mouse wheel" "$second" '\x1b[<65;1;1M\r'
+  keys "picker: left click on a row" "$second" '\x1b[<0;5;3M\x1b[<0;5;3m'
+  keys "picker: click with the older mouse report" "$second" '\x1b[M $#\x1b[M#$#'
+  keys "picker: Esc cancels" "$FX/plain" '\x1b'
+  keys "picker: q cancels" "$FX/plain" 'q'
+  check "picker: number keys past 9" "$FX/many/m12/delta" "$(pty 'hpt delta; echo; pwd' 'raw:12\r' | lastline)"
+  out=$(pty 'hpt gamma; echo; stty -a' 'raw:q')
+  case $out in *"?1049h"*"?1000h"*"?1000l"*"?1049l"*) ok "picker: leaves the alternate screen and mouse mode" ;; *) bad "screen not restored" "$out" ;; esac
+  case $out in *-icanon*|*" -echo "*) bad "terminal left in raw mode" "$out" ;; *) ok "picker: terminal back to normal" ;; esac
+  case $(pty 'x=$(hpt code gamma); printf "[%s]" "$x"' 'raw:\r' 'n') in *"[]"*) ok "picker draws on the terminal, never on captured stdout" ;; *) bad "picker wrote to stdout" ;; esac
+  out=$(cd "$T/fx/plain" && python3 "$HERE/pty_run.py" "$SH" -i ". '$ROOT/shell/hpt.sh'" "cd '$T/fx/plain'" "hpt gamma" $'\x03' 'echo "NOW=$(pwd)"' "exit" | tr -d '\r' | grep -ao 'NOW=/[^[:cntrl:]]*' | tail -1)
   check "picker: Ctrl-C cancels, shell stays put" "NOW=$T/fx/plain" "$out"
-  printf '#!/bin/sh\nhead -n 2 | tail -n 1\n' > "$T/bin/fzf"; chmod +x "$T/bin/fzf"
-  check "picker uses fzf when installed" "$FX/home/projects/gamma" "$(pty 'hpt gamma; pwd' | lastline)"
+  printf '#!/bin/sh\necho fzf-was-run >> "%s"\n' "$LOG" > "$T/bin/fzf"; chmod +x "$T/bin/fzf"
+  keys "picker is the same with fzf installed" "$second" 'j\r'
+  check "fzf is not used" "" "$(cat "$LOG")"
   rm "$T/bin/fzf"
 else
   echo "  skipped: needs python3 with the pty module (Linux/macOS)"

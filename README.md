@@ -85,7 +85,7 @@ Check a download yourself with `sha256sum -c checksums.txt` (macOS: `shasum -a 2
 | Command | What happens |
 |---|---|
 | `hpt` | go to your home folder |
-| `hpt NAME` | go to the folder called `NAME`. One match: immediate. Several: a numbered picker (`fzf` if installed). Enter or Ctrl-C cancels and changes nothing. |
+| `hpt NAME` | go to the folder called `NAME`. One match: immediate. Several: a list you move through with the arrows, `j`/`k`, the mouse or number keys; Enter or a click chooses, Esc, `q` or Ctrl-C cancels. Where the terminal cannot do that it becomes a numbered prompt. |
 | `hpt COMMAND TARGET` | run `COMMAND` in `TARGET` as a child process; your shell stays where it is (see [Commands](#commands)) |
 | `hpt ignore NAME...` | never index folders called `NAME` again (see [Ignoring folders](#ignoring-folders)) |
 | `hpt PATH` | exactly like `cd PATH`: `hpt ..`, `hpt ../..`, `hpt ~`, `hpt -` (previous folder), `hpt /abs/path`. In bash and zsh also `hpt -P PATH` and `hpt -L PATH`. (The older spelling `hpt cd PATH` still works.) |
