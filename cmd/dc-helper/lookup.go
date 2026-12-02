@@ -67,3 +67,15 @@ func cmdStatus() error {
 	}
 	return nil
 }
+
+// cmdCommands prints "name<TAB>run<TAB>about" for the shell functions.
+func cmdCommands() error {
+	list, err := config.Commands()
+	if err != nil {
+		return err
+	}
+	for _, c := range list {
+		fmt.Printf("%s\t%s\t%s\n", c.Name, c.Run, c.About)
+	}
+	return nil
+}

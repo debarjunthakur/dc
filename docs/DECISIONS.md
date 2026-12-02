@@ -50,6 +50,8 @@ Every choice I made without asking, with the reason. Measurements come from this
 
 28. **`builtin cd`, not `command cd`.** The brief says `command cd`. In zsh, `command` skips builtins and fails with "command not found: cd" (found by the zsh test run). `builtin cd` is correct in both shells and also bypasses user functions and aliases.
 29. **Built-in commands and their arguments:** `code` runs `code .`; `nano` and `vi` run with no arguments, because `nano .` fails ("is a directory") and `vi .` only browses the folder in vim with netrw. Both start with the folder as their working directory. Extra commands go in the `commands` file: `name` runs `name .`, `name=args` runs `name args` (empty args allowed). A line in the file overrides a built-in of the same name.
+
+    **Since 0.2.0 the built-ins live in `_.json`** (embedded by `commands.go`), so adding a tool needs no code. `dc-helper commands` merges it with the user's file, replacing the two separate parsers in the shell scripts. `run` is split on spaces and never passed to a shell; a test restricts what an entry may contain, and review is the real control. `claude` and `opencode` run in the current terminal, like `vi`; dc does not open new terminal windows.
 30. **`dc PATH` is `cd PATH`.** A single path-like word (`..`, `../..`, `~`, `/abs`, `a/b`, `C:\x`) is a literal path, and `dc -` goes to the previous folder, so `dc ..` needs no `cd`. In bash and zsh a leading `-L`, `-P`, `-e`, `-@` or `--` is handed to the shell's own `cd`. Only a bare word with no slash is looked up in the index, so a subfolder of the current folder is reached with `dc ./name` or `dc name/sub`; `dc name` means "the folder called name anywhere". PowerShell has no `-P`/`-L`, so `dc -` is the only extra there.
 
     **`dc cd PATH`** passes its arguments straight to the shell's `cd` (so `-`, `~` and `..` behave like `cd`) and never consults the index. `dc cd` alone goes home. `dc code` alone is the folder named `code`; `dc cd` alone is `cd` (the keyword wins).
@@ -71,9 +73,11 @@ Every choice I made without asking, with the reason. Measurements come from this
 43. **Install location:** `~/.local/bin` (Unix) and `%LOCALAPPDATA%\dc` (Windows), overridable with `DC_INSTALL_DIR`.
 44. **Release assets:** `dc-helper_<os>_<arch>[.exe]`, `dc-watcher_windows_<arch>.exe` and `checksums.txt` (`sha256sum` format), built with `-trimpath -s -w` and the tag as version. The installer fetches `releases/latest/download/…`.
 
+**`dc --update`** downloads the installer from `main` to a temp file and runs its update mode, rather than updating from inside `dc-helper`: Windows cannot replace a running program, and the installers already verify checksums. Update replaces only the programs and the shell function and restarts the watcher if one is installed; it does not touch profiles, PATH or settings, and asks nothing because the command is the consent. "Up to date" means the installed binary's checksum equals the latest release's.
+
 ## Privacy and safety
 
-45. **No telemetry.** The only network access in the whole project is the installer's download. The index holds folder paths only; no file is opened or listed (directory reads return entry names and types).
+45. **No telemetry.** The only network access in the whole project is the download made by the installer or `dc --update`. The index holds folder paths only; no file is opened or listed (directory reads return entry names and types).
 46. **Nothing destructive on its own.** Uninstall confirms first; the tests run only in temp directories and a throwaway container, except the real Task Scheduler test, which creates and then deletes one task and sets two user environment variables for the duration of the test.
 
 ## Known gaps (also listed in the PR)

@@ -24,7 +24,7 @@ mkdir "$T/fx/plain/later" # created after the scan: only reachable as a path
 
 # Stub editors record where they ran and with which arguments.
 LOG=$T/runs.log
-for c in code nano vi extra; do
+for c in code nano vi claude opencode extra; do
   printf '#!/bin/sh\necho "%s|$(pwd)|$*" >> "%s"\n' "$c" "$LOG" > "$T/bin/$c"
   chmod +x "$T/bin/$c"
 done
@@ -76,10 +76,14 @@ in_shell 'dc vi .' >/dev/null;    check "dc vi . runs in the current folder" "vi
 in_shell 'dc code .' >/dev/null;  check "dc code . runs in the current folder" "code|$(cd "$T/fx/plain" && pwd)|." "$(cat "$LOG")"
 in_shell 'dc code ../work/alpha' >/dev/null
 check "dc code PATH runs in that path" "code|$(cd "$T/fx/work/alpha" && pwd)|." "$(cat "$LOG")"
+for c in claude opencode; do
+  in_shell "dc $c alpha" >/dev/null
+  check "dc $c NAME starts it inside the target" "$c|$(cd "$T/fx/work/alpha" && pwd)|" "$(cat "$LOG")"
+done
 check "--cd changes directory without asking" "$FX/work/alpha" "$(in_shell 'dc --cd code alpha >/dev/null; pwd -W 2>/dev/null || pwd' | tail -1)"
 check "--no-cd leaves directory" "$FX/plain" "$(in_shell 'dc code alpha --no-cd >/dev/null; pwd -W 2>/dev/null || pwd' | tail -1)"
 out=$(in_shell 'dc frobnicate alpha')
-case $out in *"unknown command 'frobnicate'"*"cd code nano vi"*) ok "unknown command lists known commands" ;; *) bad "unknown command message" "$out" ;; esac
+case $out in *"unknown command 'frobnicate'"*"cd ignore code nano vi claude opencode"*) ok "unknown command lists known commands" ;; *) bad "unknown command message" "$out" ;; esac
 check "unknown command exits non-zero" "1" "$(in_shell 'dc frobnicate alpha >/dev/null 2>&1; echo $?' | tail -1)"
 check "too many arguments is an error" "1" "$(in_shell 'dc code alpha beta >/dev/null 2>&1; echo $?' | tail -1)"
 printf '# my commands\nextra\nnano=-l\nemptyargs=\n' > "$T/config/commands"
@@ -96,6 +100,19 @@ in_shell 'dc ignore JUNK' >/dev/null
 check "dc ignore NAME adds to the exclude file" "JUNK" "$(cat "$T/config/exclude")"
 check "dc ignore NAME drops the folder and its contents" "" "$("$DC_HELPER" query inside)"
 check "dc ignore with a path fails" "1" "$(in_shell 'dc ignore a/b >/dev/null 2>&1; echo $?' | tail -1)"
+
+echo "== $SH: update =="
+# a fake curl stands in for GitHub: the "installer" records how it was run
+cat > "$T/bin/curl" <<'EOF'
+#!/bin/sh
+while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done
+printf 'echo "installer $1 $DC_INSTALL_DIR"\n' > "$out"
+EOF
+chmod +x "$T/bin/curl"
+check "dc --update runs the installer in update mode on dc-helper's folder" "installer --update $(dirname "$DC_HELPER")" "$(in_shell 'dc --update' | tail -1)"
+printf '#!/bin/sh\nexit 22\n' > "$T/bin/curl"
+check "dc --update fails when the download fails" "failed" "$(in_shell 'dc --update >/dev/null 2>&1 || echo failed' | tail -1)"
+rm "$T/bin/curl"
 
 echo "== $SH: interactive (pty) =="
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import pty' 2>/dev/null; then

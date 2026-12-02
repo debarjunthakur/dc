@@ -1,6 +1,7 @@
 # dc - directory commander (bash and zsh). Source this file from your profile.
 #   dc NAME            go to the folder called NAME
-#   dc COMMAND TARGET  run COMMAND (code, nano, vi, or any in the commands file) in TARGET
+#   dc COMMAND TARGET  run COMMAND (code, claude, opencode, ...: dc-helper commands) in TARGET
+#   dc --update        update dc to the latest release
 #   dc ignore NAME     never index folders called NAME
 #   dc PATH            same as cd PATH (dc .., dc -, dc ~/x; "dc cd PATH" also works)
 # It is a shell function because only the shell itself can change its own directory.
@@ -20,36 +21,37 @@ _dc_is_path() {
   return 1
 }
 
-# Built-in commands and their arguments: code opens ".", nano and vi start in the folder.
-# Extra commands come from the commands file: "name" (runs "name .") or "name=args" (args may be empty).
-_dc_command_args() {
-  local line file
-  file=$(_dc_settings_dir)/commands
-  if [ -r "$file" ]; then # the commands file wins over the built-ins
-    while IFS= read -r line || [ -n "$line" ]; do
-      case $line in ''|'#'*) continue ;; esac
-      case $line in
-        "$1") printf '.'; return 0 ;;
-        "$1="*) printf '%s' "${line#*=}"; return 0 ;;
-      esac
-    done < "$file"
-  fi
-  case $1 in
-    code) printf '.' ;;
-    nano|vi) ;;
-    *) return 1 ;;
-  esac
+# Commands come from dc-helper: the built-in list (_.json) plus your commands file.
+# Prints the program and arguments for the command NAME.
+_dc_command_line() {
+  local name run about
+  while IFS=$'\t' read -r name run about; do
+    if [ "$name" = "$1" ]; then printf '%s' "$run"; return 0; fi
+  done < <(_dc_helper commands 2>/dev/null)
+  return 1
 }
 
 _dc_known_commands() {
-  printf 'cd code nano vi ignore'
-  local line file
-  file=$(_dc_settings_dir)/commands
-  [ -r "$file" ] || return 0
-  while IFS= read -r line || [ -n "$line" ]; do
-    case $line in ''|'#'*) continue ;; esac
-    printf ' %s' "${line%%=*}"
-  done < "$file"
+  printf 'cd ignore'
+  local name rest
+  while IFS=$'\t' read -r name rest; do
+    printf ' %s' "$name"
+  done < <(_dc_helper commands 2>/dev/null)
+}
+
+# dc --update: run the installer's update mode on the folder dc-helper is in.
+_dc_update() {
+  local helper tmp rc url=https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh
+  helper=$(command -v "${DC_HELPER:-dc-helper}") || { echo "dc: cannot find dc-helper" >&2; return 1; }
+  tmp=$(mktemp) || return 1
+  # download completely before running, so a broken connection never runs half a script
+  if command -v curl >/dev/null 2>&1; then command curl -fsSL -o "$tmp" "$url"
+  else command wget -q -O "$tmp" "$url"; fi &&
+    DC_INSTALL_DIR=$(command dirname "$helper") command sh "$tmp" --update
+  rc=$?
+  command rm -f "$tmp"
+  [ "$rc" -eq 0 ] || echo "dc: update failed" >&2
+  return $rc
 }
 
 # Print the folder for TARGET, or return 1 with a message.
@@ -108,10 +110,11 @@ _dc_usage() {
   cat >&2 <<'EOF'
 usage: dc                      go to the home folder
        dc NAME                 go to the folder called NAME (picker when several match)
-       dc COMMAND TARGET       run COMMAND (code, nano, vi, or from the commands file) in TARGET
+       dc COMMAND TARGET       run COMMAND in TARGET (code, claude, opencode, ...; list: dc-helper commands)
        dc ignore NAME...       never index folders called NAME (dc ignore AppData)
        dc PATH                 same as cd PATH (dc .., dc ../.., dc ~, dc -, dc /abs/path)
        dc cd PATH              the same, spelled out
+       dc --update             update dc to the latest release
 flags: --cd     always change this shell to the folder after COMMAND, no question
        --no-cd  never change this shell's folder after COMMAND, no question
 TARGET is a name from the index, or a path (., .., ../.., ~, anything with a slash).
@@ -120,12 +123,13 @@ EOF
 
 dc() {
   [ -n "${ZSH_VERSION-}" ] && setopt localoptions shwordsplit
-  local mode="" i=$# dir cmd cmdargs rc answer
+  local mode="" i=$# dir cmd cmdline rc answer
   while [ "$i" -gt 0 ]; do # pull the flags out, keep the other arguments in order
     case $1 in
       --cd) mode=cd ;;
       --no-cd) mode=nocd ;;
       -h|--help) _dc_usage; return 0 ;;
+      --update) _dc_update; return ;;
       *) set -- "$@" "$1" ;;
     esac
     shift
@@ -145,7 +149,7 @@ dc() {
   if [ "$1" = cd ]; then shift; builtin cd "$@"; return; fi
   if [ "$1" = ignore ]; then shift; _dc_helper ignore "$@"; return; fi
   cmd=$1
-  if ! cmdargs=$(_dc_command_args "$cmd"); then
+  if ! cmdline=$(_dc_command_line "$cmd"); then
     echo "dc: unknown command '$cmd'. Known commands: $(_dc_known_commands)" >&2
     echo "    Add more to $(_dc_settings_dir)/commands, or use: dc NAME" >&2
     return 1
@@ -153,7 +157,7 @@ dc() {
   if [ $# -gt 2 ]; then echo "dc: too many arguments" >&2; _dc_usage; return 1; fi
   dir=$(_dc_resolve "$2") || return 1
 
-  ( builtin cd -- "$dir" && set -f && command "$cmd" $cmdargs )
+  ( builtin cd -- "$dir" && set -f && command $cmdline )
   rc=$?
 
   case $mode in

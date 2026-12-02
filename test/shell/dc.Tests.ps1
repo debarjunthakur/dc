@@ -27,7 +27,7 @@ Describe 'dc.ps1' {
         $script:log = Join-Path $script:tmp 'runs.log'
         $bin = Join-Path $script:tmp 'bin'
         New-Item -ItemType Directory -Path $bin | Out-Null
-        foreach ($c in 'code', 'nano', 'vi', 'extra') {
+        foreach ($c in 'code', 'nano', 'vi', 'claude', 'opencode', 'extra') {
             if ($env:OS -eq 'Windows_NT') {
                 Set-Content -Path (Join-Path $bin "$c.cmd") -Value "@echo off`r`necho $c^|%CD%^|%* >> `"$script:log`""
             } else {
@@ -120,6 +120,10 @@ Describe 'dc.ps1' {
             Set-Content $script:log ''
             dc code .; (Ran) | Should -Be ("code|" + (Join-Path $script:fx 'plain') + "|.")
         }
+        It 'dc <c> NAME starts it inside the target' -ForEach @(@{ c = 'claude' }, @{ c = 'opencode' }) {
+            dc $c alpha
+            Ran | Should -Be ("$c|" + (Join-Path $script:fx 'work\alpha') + "|")
+        }
         It 'asks after the command when interactive: y goes there' {
             Mock Test-DcInteractive { $true }
             Mock Read-DcAnswer { 'y' }
@@ -152,7 +156,7 @@ Describe 'dc.ps1' {
             Should -Invoke Read-DcAnswer -Times 0
         }
         It 'unknown command lists the known commands' {
-            { Dc-Strict frobnicate alpha } | Should -Throw '*Known commands: cd code nano vi*'
+            { Dc-Strict frobnicate alpha } | Should -Throw '*Known commands: cd ignore code nano vi claude opencode*'
         }
         It 'the commands file adds and overrides commands' {
             Set-Content (Join-Path $env:DC_CONFIG_DIR 'commands') "# mine`nextra`nnano=-l"
@@ -172,6 +176,22 @@ Describe 'dc.ps1' {
             Get-Content (Join-Path $env:DC_CONFIG_DIR 'exclude') | Should -Be 'JUNK', 'trash2'
             & $env:DC_HELPER query inside | Should -BeNullOrEmpty
             Here | Should -Be (Join-Path $script:fx 'plain')
+        }
+    }
+
+    Describe 'update' {
+        It 'dc --update runs the installer in update mode on the dc-helper folder' {
+            $env:DC_TEST_OUT = Join-Path $script:tmp 'update.txt'
+            Mock Invoke-RestMethod { 'param([switch]$Update) Set-Content $env:DC_TEST_OUT "$Update|$env:DC_INSTALL_DIR"' }
+            try {
+                dc --update
+                Get-Content $env:DC_TEST_OUT | Should -Be ('True|' + (Split-Path -Parent $env:DC_HELPER))
+                $env:DC_INSTALL_DIR | Should -BeNullOrEmpty
+            } finally { Remove-Item env:DC_TEST_OUT }
+        }
+        It 'dc --update reports a failed download' {
+            Mock Invoke-RestMethod { throw 'offline' }
+            { Dc-Strict --update } | Should -Throw '*update failed*offline*'
         }
     }
 

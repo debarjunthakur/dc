@@ -60,6 +60,31 @@ newhome
 out=$(install_pty "--manual" n n n n n n n n n n n n)
 [ ! -e "$HOME/.local/bin/dc-helper" ] && ok "skipping every step installs nothing" || bad "installed despite skips"
 
+echo "== installer: update =="
+newhome
+sh "$ROOT/install/install.sh" --auto --yes --no-service </dev/null >/dev/null 2>&1
+helper=$HOME/.local/bin/dc-helper
+out=$(sh "$ROOT/install/install.sh" --update </dev/null 2>&1)
+case $out in *"already up to date"*) ok "--update with the latest release changes nothing" ;; *) bad "up to date not detected" "$out" ;; esac
+echo old >> "$helper" # stands in for an older release: still runs, different checksum
+echo stale > "$HOME/.config/dc/dc.sh"
+out=$(sh "$ROOT/install/install.sh" --update </dev/null 2>&1)
+case $out in *"Updated to"*) ok "--update replaces an older version without questions" ;; *) bad "update failed" "$out" ;; esac
+cmp -s "$helper" "$REL"/release/dc-helper_linux_* && ok "binary is the released one" || bad "binary not replaced"
+grep -q '^dc()' "$HOME/.config/dc/dc.sh" && ok "shell function rewritten" || bad "dc.sh stale"
+[ "$(blocks)" = 1 ] && ok "profile left alone" || bad "profile block count $(blocks)"
+[ ! -e "$HOME/.config/systemd/user/dc-watcher.service" ] && ok "update adds no service" || bad "update created a service"
+echo old >> "$helper"; cp "$helper" "$REL/before"
+cp "$REL/release/checksums.txt" "$REL/good.txt"; sed -i 's/^[0-9a-f]\{8\}/00000000/' "$REL/release/checksums.txt"
+out=$(sh "$ROOT/install/install.sh" --update </dev/null 2>&1)
+case $out in *"checksum mismatch"*) ok "update aborts on checksum mismatch" ;; *) bad "mismatch not detected" "$out" ;; esac
+cmp -s "$helper" "$REL/before" && ok "old binary kept after mismatch" || bad "binary changed despite mismatch"
+cp "$REL/good.txt" "$REL/release/checksums.txt"
+newhome
+out=$(sh "$ROOT/install/install.sh" --update </dev/null 2>&1)
+case $out in *"run the installer without --update"*) ok "--update needs an installed dc" ;; *) bad "update without install" "$out" ;; esac
+[ ! -e "$HOME/.local/bin/dc-helper" ] && ok "nothing installed by --update" || bad "--update installed"
+
 echo "== installer: safety =="
 newhome
 cp "$REL/release/checksums.txt" "$REL/good.txt"

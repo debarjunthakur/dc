@@ -3,7 +3,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh | sh
 #   ... | sh -s -- --manual      show and confirm each step, create no background service
 #   ... | sh -s -- --uninstall   remove everything dc installed
-# Options: --auto, --manual, --no-service (auto, but no background watcher), --uninstall, --yes (skip questions, for scripts), --help
+#   ... | sh -s -- --update      replace an installed dc with the latest release (what dc --update runs)
+# Options: --auto, --manual, --no-service (auto, but no background watcher), --update, --uninstall, --yes (skip questions, for scripts), --help
 # Environment: DC_BASE_URL (where releases live), DC_VERSION, DC_INSTALL_DIR, DC_ROOTS (colon separated)
 # Needs no admin rights. Questions are read from the terminal, so piping into sh works.
 set -eu
@@ -29,7 +30,8 @@ dc installer for macOS and Linux
   curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh | sh
   ... | sh -s -- --manual      show and confirm each step, create no background service
   ... | sh -s -- --uninstall   remove everything dc installed
-Options: --auto, --manual, --no-service (auto, but no background watcher), --uninstall, --yes (skip questions, for scripts), --help
+  ... | sh -s -- --update      replace an installed dc with the latest release (what dc --update runs)
+Options: --auto, --manual, --no-service (auto, but no background watcher), --update, --uninstall, --yes (skip questions, for scripts), --help
 Environment: DC_BASE_URL, DC_VERSION, DC_INSTALL_DIR, DC_ROOTS (colon separated)
 EOF
 }
@@ -39,6 +41,7 @@ for arg in "$@"; do
     --auto) MODE=auto ;;
     --manual) MODE=manual ;;
     --uninstall) MODE=uninstall ;;
+    --update) MODE=update ;;
     --yes|-y) ASSUME_YES=1 ;;
     --no-service) NO_SERVICE=1 ;;
     -h|--help) usage; exit 0 ;;
@@ -97,9 +100,12 @@ sha256_of() {
   else fail "need sha256sum or shasum to verify the download"; fi
 }
 
+# listed_sum ASSET CHECKSUMS: the checksum listed for ASSET.
+listed_sum() { awk -v n="$1" '$2 == n || $2 == "*" n { print $1 }' "$2" | head -n 1; }
+
 # verify_sum FILE ASSET CHECKSUMS: abort unless FILE matches the checksum listed for ASSET.
 verify_sum() {
-  want=$(awk -v n="$2" '$2 == n || $2 == "*" n { print $1 }' "$3" | head -n 1)
+  want=$(listed_sum "$2" "$3")
   [ -n "$want" ] || fail "no checksum listed for $2 in checksums.txt"
   got=$(sha256_of "$1")
   if [ "$want" != "$got" ]; then
@@ -209,6 +215,30 @@ do_install() {
   case ":$PATH:" in *":$BIN_DIR:"*) ;; *) say "Note: $BIN_DIR is added to PATH by your profile; new shells will have it." ;; esac
 }
 
+# --- update: the program and the shell function only; profiles and settings stay ----
+
+do_update() {
+  detect_platform
+  helper=$BIN_DIR/dc-helper
+  [ -x "$helper" ] || fail "no dc-helper in $BIN_DIR; run the installer without --update"
+  TMP=$(mktemp -d)
+  trap 'rm -rf "$TMP"' EXIT
+  fetch "$BASE/checksums.txt" "$TMP/checksums.txt" || fail "could not download checksums.txt from $BASE"
+  if [ "$(sha256_of "$helper")" = "$(listed_sum "$ASSET" "$TMP/checksums.txt")" ]; then
+    say "dc is already up to date ($("$helper" --version))"
+    return 0
+  fi
+  say "Downloading $ASSET from $BASE"
+  fetch "$BASE/$ASSET" "$TMP/$ASSET" || fail "could not download $ASSET"
+  verify_sum "$TMP/$ASSET" "$ASSET" "$TMP/checksums.txt"
+  install -m 755 "$TMP/$ASSET" "$helper" || fail "could not replace $helper"
+  mkdir -p "$DATA_DIR" && "$helper" init bash > "$DATA_DIR/dc.sh" || fail "could not write $DATA_DIR/dc.sh"
+  if "$helper" service status | grep -q 'installed: true'; then
+    "$helper" service install || say "  (could not restart the watcher; run: dc-helper service restart)"
+  fi
+  say "Updated to $("$helper" --version). Open a new terminal to load the new dc function."
+}
+
 # --- uninstall ----------------------------------------------------------------
 
 do_uninstall() {
@@ -229,4 +259,8 @@ do_uninstall() {
   say "dc is removed. Open a new terminal to drop the dc function from running shells."
 }
 
-if [ "$MODE" = uninstall ]; then do_uninstall; else do_install; fi
+case $MODE in
+  uninstall) do_uninstall ;;
+  update) do_update ;;
+  *) do_install ;;
+esac

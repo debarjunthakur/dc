@@ -1,16 +1,21 @@
 # dc - directory commander
 
-Jump to any project folder by name, or run an editor on it, from any shell on Windows, macOS and Linux.
+Jump to any project folder by name, or open an editor or AI coding agent in it, from any shell on Windows, macOS and Linux.
 
 ```text
 dc api                 # go to the folder called "api" (picker if several)
 dc code api            # open it in VS Code, then ask whether this shell should go there too
+dc claude api          # start Claude Code in it
+dc opencode api        # start opencode in it
 dc nano .              # run nano in the current folder
 dc ignore AppData      # never index folders called AppData again
+dc --update            # update dc to the latest release
 dc ..                  # same as cd .. (also dc ../.., dc ~, dc -, dc /any/path)
 ```
 
-Folders only: dc never indexes or matches files. A small background watcher keeps the index current, so a folder you create now is findable about a quarter of a second later. There are no delays, animations or countdowns, and no telemetry: the only network access is the installer's download.
+Want your own tool in there (`dc codex api`, `dc cursor api`, ...)? It is a one-line change to [`_.json`](_.json): see [Contributing](#contributing).
+
+Folders only: dc never indexes or matches files. A small background watcher keeps the index current, so a folder you create now is findable about a quarter of a second later. There are no delays, animations or countdowns, and no telemetry: the only network access is downloading dc when you install it or run `dc --update`.
 
 ## Install
 
@@ -42,6 +47,26 @@ What it changes:
 - Adds one marked block to your shell profiles (`~/.bashrc`, `~/.zshrc`; both PowerShell `profile.ps1` files). Re-running never duplicates it. On Windows it sets the current-user execution policy to `RemoteSigned` only if the policy would otherwise block your profile.
 - Pin a version with `DC_VERSION=v1.0.0`; choose the folders to index with `DC_ROOTS=/path/a:/path/b` (Windows: semicolons).
 
+## Update
+
+```sh
+dc --update
+```
+
+It downloads the latest [GitHub Release](https://github.com/debarjunthakur/dc/releases), verifies its SHA-256, replaces `dc-helper` and the shell function, and restarts the watcher if you have one. Your profiles, settings and index stay as they are. If you already have the latest release it says so and changes nothing. Open a new terminal afterwards. It runs the installer's update mode, fetched from this repository's `main` branch.
+
+`dc --update` arrived in 0.2.0. To update from 0.1.0, run this once:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh | sh -s -- --update
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.ps1))) -Update
+```
+
+If you installed with `DC_INSTALL_DIR`, set it for that one command too (`dc --update` finds the folder by itself).
+
 ### Unsigned binaries (SmartScreen and Gatekeeper)
 
 The binaries are not code-signed. Installing with the commands above downloads them with `curl`/PowerShell, which does not attach the "downloaded from the internet" mark, so neither warning normally appears. If you download a binary in a **browser** instead:
@@ -57,14 +82,32 @@ Check a download yourself with `sha256sum -c checksums.txt` (macOS: `shasum -a 2
 |---|---|
 | `dc` | go to your home folder |
 | `dc NAME` | go to the folder called `NAME`. One match: immediate. Several: a numbered picker (`fzf` if installed). Enter or Ctrl-C cancels and changes nothing. |
-| `dc COMMAND TARGET` | run `COMMAND` in `TARGET` as a child process; your shell stays where it is (see below) |
+| `dc COMMAND TARGET` | run `COMMAND` in `TARGET` as a child process; your shell stays where it is (see [Commands](#commands)) |
 | `dc ignore NAME...` | never index folders called `NAME` again (see [Ignoring folders](#ignoring-folders)) |
 | `dc PATH` | exactly like `cd PATH`: `dc ..`, `dc ../..`, `dc ~`, `dc -` (previous folder), `dc /abs/path`. In bash and zsh also `dc -P PATH` and `dc -L PATH`. (The older spelling `dc cd PATH` still works.) |
+| `dc --update` | update to the latest release (see [Update](#update)) |
 | `dc --help` | usage |
 
 **Targets.** A *path-like* target is a literal path relative to the current folder and never touches the index: `.`, `..`, `../..`, `~`, anything starting with `/` or `\`, anything containing a slash (Windows also `C:`). Any other word is looked up by name. Matching is by folder name, case-insensitive, best tier first: exact, then prefix, then substring, then fuzzy subsequence (`zbra` finds `zebra-crossing`).
 
-**Commands.** Built in: `code` (runs `code .`), `nano` and `vi` (started inside the folder). A command word with no target is a folder name (`dc code` goes to a folder called `code`). An unknown first word followed by a target is an error that lists the known commands. Add any executable on your PATH in the `commands` file (see Configuration).
+### Commands
+
+`dc COMMAND TARGET` starts a tool inside a folder. `TARGET` is a name or a path: `dc claude api`, `dc opencode .`, `dc nano ../notes`.
+
+| Command | Runs inside the folder | Tool |
+|---|---|---|
+| `code` | `code .` | Visual Studio Code |
+| `nano` | `nano` | nano |
+| `vi` | `vi` | vi or Vim |
+| `claude` | `claude` | [Claude Code](https://claude.com/claude-code) |
+| `opencode` | `opencode` | [opencode](https://opencode.ai) |
+
+dc does not install these tools: the program must already be on your PATH. Terminal tools such as `claude` and `opencode` take over the current terminal; when you quit them you are back in your shell.
+
+- The list comes from [`_.json`](_.json). `dc-helper commands` prints what your install has, including your own.
+- For commands only you need, use the `commands` file (see [Configuration](#configuration)). For tools others use too, [add them to `_.json`](#contributing).
+- A command word with no target is a folder name: `dc claude` goes to a folder called `claude`. `cd` and `ignore` are reserved.
+- An unknown first word followed by a target is an error that lists the known commands.
 
 ### The editor question
 
@@ -103,9 +146,9 @@ Settings live in `~/.config/dc/` (Windows: `%USERPROFILE%\.dc\`). All files are 
 | `DC_ROOTS` | folders to index, colon-separated (Windows: semicolon); overrides `roots` | - |
 | `roots` | folders to index, one per line | your home folder |
 | `exclude` | extra folder names never indexed or entered (`dc ignore` adds to it) | built in: `node_modules .git .cache .npm .Trash dist target` |
-| `commands` | extra commands for `dc COMMAND TARGET`: `name` runs `name .`; `name=args` runs `name args` (may be empty) | - |
+| `commands` | your own commands for `dc COMMAND TARGET`: `name` runs `name .`; `name=args` runs `name args` (may be empty). A line here wins over a built-in of the same name | built-ins from `_.json` |
 
-Example `commands`: `idea` / `subl=.` / `nano=-l`. After changing `roots`, run `dc-helper service restart`.
+Example `commands`, one per line: `idea` (runs `idea .`), `claude=--continue` (`dc claude api` now runs `claude --continue`), `nano=-l`. After changing `roots`, run `dc-helper service restart`.
 
 The index cache, watcher log and socket live in `%LOCALAPPDATA%\dc`, `~/Library/Application Support/dc` or `$XDG_CONFIG_HOME/dc` (`~/.config/dc`). `DC_DATA_DIR` and `DC_CONFIG_DIR` relocate them.
 
@@ -116,6 +159,7 @@ dc-helper scan                       rebuild the index now
 dc-helper query [--limit N] [--all] NAME
 dc-helper complete [--limit N] PREFIX    "name<TAB>path" lines
 dc-helper ignore NAME...             never index folders with these names
+dc-helper commands                   "name<TAB>run<TAB>about" for every command
 dc-helper watch                      run the watcher in the foreground
 dc-helper status                     roots, cache, watcher state
 dc-helper service install|remove|restart|stop|status
@@ -147,6 +191,111 @@ curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/inst
 
 It lists what it will remove and asks first. It removes the service or task, the profile lines, the binaries and the cache. Your `roots`, `exclude` and `commands` files are kept. (`dc-helper --uninstall` alone removes the service and cache.)
 
+## Contributing
+
+Contributions are welcome. The easiest and most useful one is teaching dc about a tool you use.
+
+### Add a command to `_.json`
+
+[`_.json`](_.json) at the top of the repository is the list of every built-in `dc COMMAND TARGET`. It is compiled into `dc-helper`, and the bash, zsh and PowerShell functions, Tab completion and error messages all read it from there. **Adding a tool means editing this file only: no Go or shell code.**
+
+Each entry has three fields, all required:
+
+| Field | Meaning | Rules |
+|---|---|---|
+| `name` | the word typed after `dc` | lowercase letters, digits and `-`; unique; not `cd` or `ignore` |
+| `run` | what runs, with the target folder as its working directory | the program's name as found on PATH, then any arguments, separated by single spaces |
+| `about` | what it does | one short line |
+
+How to write `run`:
+
+| The tool | `run` | `dc NAME api` does, inside `api` |
+|---|---|---|
+| is a terminal app that works on the current folder | `"codex"` | `codex` |
+| needs to be told which folder to open | `"code ."` | `code .` |
+| needs flags | `"mytool --here ."` | `mytool --here .` |
+| has a program name that differs from the word you want to type | `name` `"cursor"`, `run` `"cursor-agent"` | `cursor-agent` |
+
+There are no quotes, variables, pipes, `&&` or paths: `run` is split on spaces and the program is started directly. The same entry must work on Windows, macOS and Linux.
+
+#### Walkthrough: adding `codex`
+
+1. Fork the repository on GitHub, then clone your fork and make a branch:
+
+   ```sh
+   git clone https://github.com/YOUR-NAME/dc
+   cd dc
+   git checkout -b add-codex
+   ```
+
+2. Add one line to `_.json`. Mind the comma after the entry above it; JSON allows none after the last one.
+
+   ```json
+     { "name": "opencode", "run": "opencode", "about": "opencode, an AI coding agent, started inside the folder" },
+     { "name": "codex",    "run": "codex",    "about": "OpenAI Codex CLI, an AI coding agent, started inside the folder" }
+   ]
+   ```
+
+3. Check the file. You need [Go](https://go.dev/dl/) (the version in `go.mod` or newer):
+
+   ```sh
+   go test ./internal/config
+   ```
+
+   It names the entry and the rule if something is wrong.
+
+4. Try it for real, with the tool installed. This uses your build in the current terminal only and leaves your installed dc alone:
+
+   ```sh
+   # bash or zsh
+   go build -o dc-helper ./cmd/dc-helper
+   export DC_HELPER=$PWD/dc-helper
+   . shell/dc.sh
+   "$DC_HELPER" commands   # codex is listed
+   dc codex .              # codex starts here
+   ```
+
+   ```powershell
+   # PowerShell
+   go build -o dc-helper.exe ./cmd/dc-helper
+   $env:DC_HELPER = "$PWD\dc-helper.exe"
+   . .\shell\dc.ps1
+   & $env:DC_HELPER commands
+   dc codex .
+   ```
+
+5. Add the tool to the table under [Commands](#commands), commit, push, and open a pull request. Say which operating systems you tried it on and link the tool's home page.
+
+#### What gets accepted
+
+Entries ship to every user and run on their machines, so each pull request is reviewed with that in mind:
+
+- It starts one well-known, publicly documented developer tool, by that tool's own program name.
+- No shells, downloaders, `sudo` or `rm` (the test rejects them), and no flags that switch off the tool's confirmations or sandbox. Put personal shortcuts like that in your own `commands` file.
+- It must not change what an existing command does.
+
+#### Just for yourself
+
+No pull request needed: put a line in your `commands` file (see [Configuration](#configuration)), for example `codex=` to run `codex` with no arguments.
+
+### Bigger changes
+
+Bug reports and ideas are welcome as [issues](https://github.com/debarjunthakur/dc/issues). Please open one before a large change, so the design can be agreed first.
+
+| Where | What is there |
+|---|---|
+| `_.json`, `commands.go` | the built-in commands |
+| `cmd/dc-helper` | the command-line program |
+| `internal/index` | scanning, the cache file, lookup and ranking |
+| `internal/watch`, `internal/ipc` | the background watcher and how the shell talks to it |
+| `internal/service` | systemd, launchd and Task Scheduler |
+| `internal/config` | folders, settings files, the command list |
+| `shell/` | the `dc` function for bash/zsh and PowerShell |
+| `install/` | installers, including update and uninstall |
+| `test/` | integration, shell, installer and service tests |
+
+Guidelines: keep bash/zsh and PowerShell behaving the same; add a test with each change; prefer the standard library to a new dependency; nothing may send data anywhere or need admin rights; note design choices in [docs/DECISIONS.md](docs/DECISIONS.md). Every push and pull request runs the tests on Linux, macOS and Windows.
+
 ## Manual build and test
 
 ```sh
@@ -154,10 +303,10 @@ go build -o dc-helper ./cmd/dc-helper
 go test ./...                              # unit + watcher integration tests
 bash test/shell/test_dc.sh bash            # also: zsh test/shell/test_dc.sh zsh
 bash test/linux/installer_test.sh          # installer in a clean HOME against a fake release
-pwsh -File test/windows/installer_test.ps1 # Windows installer (also with powershell.exe)
+pwsh -File test/windows/installer_test.ps1 # Windows installer (also powershell.exe); refuses if dc is installed
 Invoke-Pester test/shell/dc.Tests.ps1      # PowerShell function (Pester 5+)
 docker build -f test/linux/Dockerfile -t dc-test . && docker run --rm dc-test
 go run ./test/bench -n 1000000             # scan and lookup timings
 ```
 
-Releases: push a tag like `v1.0.0`; `.github/workflows/release.yml` tests, cross-compiles for windows, darwin and linux on amd64 and arm64, and attaches the binaries and `checksums.txt`. Design choices and their reasons: [docs/DECISIONS.md](docs/DECISIONS.md).
+Releases: push a tag like `v0.2.0`; `.github/workflows/release.yml` tests, cross-compiles for windows, darwin and linux on amd64 and arm64, and attaches the binaries and `checksums.txt`. Design choices and their reasons: [docs/DECISIONS.md](docs/DECISIONS.md).

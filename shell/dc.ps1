@@ -1,6 +1,7 @@
 # dc - directory commander (PowerShell 5.1 and 7+). Dot-source this file from your profile.
 #   dc NAME            go to the folder called NAME
-#   dc COMMAND TARGET  run COMMAND (code, nano, vi, or any in the commands file) in TARGET
+#   dc COMMAND TARGET  run COMMAND (code, claude, opencode, ...: dc-helper commands) in TARGET
+#   dc --update        update dc to the latest release
 #   dc ignore NAME     never index folders called NAME
 #   dc PATH            same as Set-Location PATH (dc .., dc -, dc ~/x; "dc cd PATH" also works)
 # It is a function because only the shell itself can change its own directory.
@@ -15,21 +16,29 @@ function Get-DcSettingsDir {
     return (Join-Path $HOME '.dc')
 }
 
-# Built-in commands and their arguments: code opens ".", nano and vi start in the folder.
-# Extra commands come from the commands file: "name" (runs "name .") or "name=args" (args may be empty).
+# Commands come from dc-helper: the built-in list (_.json) plus your commands file.
+# Maps each command name to its program followed by its arguments.
 function Get-DcCommands {
-    $cmds = [ordered]@{ code = @('.'); nano = @(); vi = @() }
-    $file = Join-Path (Get-DcSettingsDir) 'commands'
-    if (Test-Path -LiteralPath $file) {
-        foreach ($line in Get-Content -LiteralPath $file) {
-            $line = $line.Trim()
-            if ($line -eq '' -or $line.StartsWith('#')) { continue }
-            $name, $rest = $line -split '=', 2
-            if ($line.Contains('=')) { $cmds[$name] = @($rest -split '\s+' | Where-Object { $_ }) }
-            else { $cmds[$name] = @('.') }
-        }
+    $cmds = [ordered]@{}
+    foreach ($line in @(& (Get-DcHelper) commands 2>$null)) {
+        $name, $run, $null = $line -split "`t", 3
+        $cmds[$name] = @($run -split ' ' | Where-Object { $_ })
     }
     return $cmds
+}
+
+# dc --update: run the installer's update mode on the folder dc-helper is in.
+function Update-Dc {
+    $helper = Get-Command (Get-DcHelper) -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $helper) { Write-Error 'dc: cannot find dc-helper'; return }
+    $previous = $env:DC_INSTALL_DIR
+    try {
+        $env:DC_INSTALL_DIR = Split-Path -Parent $helper.Source
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+        $installer = Invoke-RestMethod -UseBasicParsing 'https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.ps1'
+        & ([scriptblock]::Create($installer)) -Update
+    } catch { Write-Error "dc: update failed: $_" }
+    finally { $env:DC_INSTALL_DIR = $previous }
 }
 
 # Path-like targets are literal paths: no index lookup.
@@ -82,10 +91,11 @@ function Show-DcUsage {
     Write-Host @'
 usage: dc                      go to the home folder
        dc NAME                 go to the folder called NAME (picker when several match)
-       dc COMMAND TARGET       run COMMAND (code, nano, vi, or from the commands file) in TARGET
+       dc COMMAND TARGET       run COMMAND in TARGET (code, claude, opencode, ...; list: dc-helper commands)
        dc ignore NAME...       never index folders called NAME (dc ignore AppData)
        dc PATH                 same as Set-Location PATH (dc .., dc ../.., dc ~, dc -, dc C:\x)
        dc cd PATH              the same, spelled out
+       dc --update             update dc to the latest release
 flags: --cd     always change this shell to the folder after COMMAND, no question
        --no-cd  never change this shell's folder after COMMAND, no question
 TARGET is a name from the index, or a path (., .., ../.., ~, anything with a slash).
@@ -99,6 +109,7 @@ function dc {
         if ($a -eq '--cd') { $mode = 'cd' }
         elseif ($a -eq '--no-cd') { $mode = 'nocd' }
         elseif ($a -eq '--help' -or $a -eq '-h') { Show-DcUsage; return }
+        elseif ($a -eq '--update') { Update-Dc; return }
         else { $rest += [string]$a }
     }
 
@@ -121,16 +132,17 @@ function dc {
     $cmds = Get-DcCommands
     $name = $rest[0]
     if (-not $cmds.Contains($name)) {
-        Write-Error "dc: unknown command '$name'. Known commands: cd $($cmds.Keys -join ' ') ignore`n    Add more to $(Join-Path (Get-DcSettingsDir) 'commands'), or use: dc NAME"
+        Write-Error "dc: unknown command '$name'. Known commands: cd ignore $($cmds.Keys -join ' ')`n    Add more to $(Join-Path (Get-DcSettingsDir) 'commands'), or use: dc NAME"
         return
     }
     if ($rest.Count -gt 2) { Write-Error 'dc: too many arguments'; Show-DcUsage; return }
     $dir = Resolve-DcTarget $rest[1]
     if (-not $dir) { return }
 
-    $cmdArgs = $cmds[$name]
+    $program = $cmds[$name][0]
+    $cmdArgs = @($cmds[$name] | Select-Object -Skip 1)
     Push-Location -LiteralPath $dir
-    try { & $name @cmdArgs } finally { Pop-Location }
+    try { & $program @cmdArgs } finally { Pop-Location }
 
     if ($mode -eq 'cd') { Set-Location -LiteralPath $dir }
     elseif ($mode -ne 'nocd' -and (Test-DcInteractive) -and ((Get-Item -LiteralPath $dir).FullName -ne (Get-Location).ProviderPath)) {

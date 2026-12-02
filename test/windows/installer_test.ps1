@@ -1,8 +1,11 @@
 # Tests install/install.ps1 against a fake release, with the install dir, profiles and PATH redirected
-# into a temp folder so nothing on your machine is touched. Run in Windows PowerShell 5.1 and in pwsh:
+# into a temp folder. The Task Scheduler task has one fixed name that cannot be redirected, and
+# uninstalling deletes it, so this test refuses to run while you have one. Run in 5.1 and in pwsh:
 #   powershell -File test/windows/installer_test.ps1
 # The Task Scheduler step is covered separately (see the README's verification guide).
 $ErrorActionPreference = 'Stop'
+cmd /c 'schtasks /Query /TN dc-watcher >nul 2>&1'
+if ($LASTEXITCODE -eq 0) { throw 'a dc-watcher task exists and this test would delete it; run it on a machine without dc installed (or after: dc-helper service remove)' }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('dc-wininst-' + [guid]::NewGuid().ToString('N'))
 $rel = Join-Path $tmp 'release'
@@ -63,6 +66,20 @@ Check (-not (Test-Task)) 'auto -NoService creates no task' ''
 $env:DC_HELPER = "$($env:DC_INSTALL_DIR)\dc-helper.exe"
 $ps7 = & pwsh -NoProfile -Command ". '$($env:DC_INSTALL_DIR)\dc.ps1'; dc alpha; (Get-Location).Path"
 Check ($ps7 -like '*projects\alpha') 'the installed function works in a fresh pwsh' $ps7
+
+Write-Host '== installer: update =='
+$helper = "$($env:DC_INSTALL_DIR)\dc-helper.exe"
+$released = (Get-FileHash (Join-Path $rel 'dc-helper_windows_amd64.exe')).Hash
+$out = Installer @('-Update')
+Check ($out -match 'already up to date') '-Update with the latest release changes nothing' $out
+Add-Content -LiteralPath $helper -Value 'old' # stands in for an older release: still runs, different checksum
+Set-Content -LiteralPath "$($env:DC_INSTALL_DIR)\dc.ps1" -Value 'stale'
+$out = Installer @('-Update')
+Check ($out -match 'Updated to') '-Update replaces an older version without questions' $out
+Check ((Get-FileHash $helper).Hash -eq $released) 'binary is the released one' $out
+Check ((Get-Content -Raw "$($env:DC_INSTALL_DIR)\dc.ps1") -match 'function dc') 'shell function rewritten' ''
+Check ((Blocks $s) -eq 1) 'profile left alone' ''
+Check (-not (Test-Task)) 'update adds no task' ''
 
 Write-Host '== installer: uninstall =='
 $out = Installer @('-Uninstall', '-Yes')

@@ -52,12 +52,27 @@ try {
     while (-not (& $helper service status | Select-String 'answering: True') -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
     Check ([bool](& $helper service status | Select-String 'answering: True')) 'dc ignore restarts the service watcher' ''
     Check (-not (& $helper query alpha 2>$null)) 'ignored folder left the index' ''
+
+    # update with the service installed: it must stop the watcher, replace both programs and start it again
+    $rel = Join-Path $tmp 'release'
+    New-Item -ItemType Directory -Path $rel | Out-Null
+    Copy-Item $helper (Join-Path $rel 'dc-helper_windows_amd64.exe')
+    Copy-Item (Join-Path $bin 'dc-watcher.exe') (Join-Path $rel 'dc-watcher_windows_amd64.exe')
+    Set-Content (Join-Path $rel 'checksums.txt') (Get-ChildItem $rel -Filter *.exe | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" })
+    Add-Content -LiteralPath $helper -Value 'old' # stands in for an older release
+    $env:DC_BASE_URL = ([Uri]$rel).AbsoluteUri; $env:DC_INSTALL_DIR = $bin
+    $out = & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'install\install.ps1') -Update 2>&1 | Out-String
+    Remove-Item env:DC_BASE_URL, env:DC_INSTALL_DIR
+    Check ($out -match 'Updated to') 'update with the service installed' $out
+    $deadline = (Get-Date).AddSeconds(15)
+    while (-not (& $helper service status | Select-String 'answering: True') -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
+    Check ([bool](& $helper service status | Select-String 'answering: True')) 'watcher is running again after the update' $out
 } finally {
     & $helper service remove
     Get-Process dc-watcher -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$tmp*" } | Stop-Process -Force -ErrorAction SilentlyContinue
-    [Environment]::SetEnvironmentVariable('DC_ROOTS', $null, 'User')
-    [Environment]::SetEnvironmentVariable('DC_DATA_DIR', $null, 'User')
-    [Environment]::SetEnvironmentVariable('DC_CONFIG_DIR', $null, 'User')
+    [Environment]::SetEnvironmentVariable('DC_ROOTS', [NullString]::Value, 'User')
+    [Environment]::SetEnvironmentVariable('DC_DATA_DIR', [NullString]::Value, 'User')
+    [Environment]::SetEnvironmentVariable('DC_CONFIG_DIR', [NullString]::Value, 'User')
 }
 Check (-not (Test-Task)) 'task removed' ''
 Start-Sleep -Milliseconds 500

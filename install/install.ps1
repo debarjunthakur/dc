@@ -2,11 +2,13 @@
 #   irm https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.ps1 | iex
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.ps1))) -Manual
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.ps1))) -Uninstall
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.ps1))) -Update
 # Options: -Auto, -Manual (confirm each step, no background task), -NoService (auto, but no background task),
+#          -Update (replace an installed dc with the latest release; what dc --update runs),
 #          -Uninstall, -Yes (no questions, for scripts)
 # Environment: DC_BASE_URL, DC_VERSION, DC_INSTALL_DIR, DC_ROOTS (semicolon separated).
 # Testing hooks: DC_PROFILES (semicolon separated profile files to edit), DC_SKIP_PATH=1 (leave the user PATH alone).
-param([switch]$Auto, [switch]$Manual, [switch]$Uninstall, [switch]$Yes, [switch]$NoService)
+param([switch]$Auto, [switch]$Manual, [switch]$Uninstall, [switch]$Yes, [switch]$NoService, [switch]$Update)
 
 # Everything runs inside this block so nothing leaks into your session when piped to iex.
 & {
@@ -21,7 +23,7 @@ $Base = if ($env:DC_BASE_URL) { $env:DC_BASE_URL }
 $InstallDir = if ($env:DC_INSTALL_DIR) { $env:DC_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'dc' }
 $MarkBegin = '# >>> dc (directory commander) >>>'
 $MarkEnd = '# <<< dc <<<'
-$DcState.Mode = if ($Uninstall) { 'uninstall' } elseif ($Manual) { 'manual' } elseif ($Auto) { 'auto' } else { '' }
+$DcState.Mode = if ($Uninstall) { 'uninstall' } elseif ($Update) { 'update' } elseif ($Manual) { 'manual' } elseif ($Auto) { 'auto' } else { '' }
 
 function Say([string]$Text) { Write-Host $Text }
 function Fail([string]$Text) { throw "dc installer: $Text" }
@@ -65,11 +67,15 @@ function Get-DcFile([string]$Url, [string]$Dest) {
     Invoke-WebRequest -Uri $Url -OutFile $Dest -UseBasicParsing
 }
 
-# Test-Sum aborts unless FILE matches the checksum listed for NAME in the checksums file.
-function Test-Sum([string]$File, [string]$Name, [string]$Sums) {
+function Get-ListedSum([string]$Name, [string]$Sums) {
     $line = Get-Content -LiteralPath $Sums | Where-Object { ($_ -split '\s+')[1] -in @($Name, "*$Name") } | Select-Object -First 1
     if (-not $line) { Fail "no checksum listed for $Name in checksums.txt" }
-    $want = ($line -split '\s+')[0].ToLower()
+    return ($line -split '\s+')[0].ToLower()
+}
+
+# Test-Sum aborts unless FILE matches the checksum listed for NAME in the checksums file.
+function Test-Sum([string]$File, [string]$Name, [string]$Sums) {
+    $want = Get-ListedSum $Name $Sums
     $got = (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLower()
     if ($want -ne $got) {
         Remove-Item -LiteralPath $File -Force
@@ -216,6 +222,49 @@ function Install-Dc {
     if ($DcState.Mode -eq 'manual') { Say 'Reminder: new folders appear only after you run: dc-helper scan   (or start the watcher: dc-helper service install)' }
 }
 
+# Update replaces the programs and the shell function only; profiles, PATH and settings stay.
+function Update-DcInstall {
+    $helper = Join-Path $InstallDir 'dc-helper.exe'
+    if (-not (Test-Path -LiteralPath $helper)) { Fail "no dc-helper.exe in $InstallDir; run the installer without -Update" }
+    $arch = Get-Arch
+    $helperAsset = "dc-helper_windows_$arch.exe"
+    $watcherAsset = "dc-watcher_windows_$arch.exe"
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('dc-update-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    try {
+        $sums = Join-Path $tmp 'checksums.txt'
+        Get-DcFile "$Base/checksums.txt" $sums
+        if ((Get-FileHash -LiteralPath $helper -Algorithm SHA256).Hash.ToLower() -eq (Get-ListedSum $helperAsset $sums)) {
+            Say "dc is already up to date ($(& $helper --version))"
+            return
+        }
+        Say "Downloading dc for windows/$arch from $Base"
+        foreach ($a in $helperAsset, $watcherAsset) {
+            Get-DcFile "$Base/$a" (Join-Path $tmp $a)
+            Test-Sum (Join-Path $tmp $a) $a $sums
+        }
+        $serviced = [bool]((& $helper service status) -match 'installed: true')
+        & $helper service stop
+        if ($LASTEXITCODE -ne 0) { Fail 'the running watcher did not stop; try again' }
+        try {
+            # dc-helper.exe goes last: if anything fails before it, running the update again retries
+            Copy-Item (Join-Path $tmp $watcherAsset) (Join-Path $InstallDir 'dc-watcher.exe') -Force
+            Copy-Item (Join-Path $tmp $helperAsset) $helper -Force
+            $data = ((& $helper paths) | Where-Object { $_ -like 'data *' } | Select-Object -First 1).Substring(5)
+            New-Item -ItemType Directory -Force $data | Out-Null
+            & $helper init powershell | Set-Content -LiteralPath (Join-Path $data 'dc.ps1') -Encoding UTF8
+        } finally {
+            if ($serviced) {
+                & $helper service install | Out-Host
+                if ($LASTEXITCODE -ne 0) { Say '  (could not restart the watcher; run: dc-helper service restart)' }
+            }
+        }
+        Say "Updated to $(& $helper --version). Open a new PowerShell window to load the new dc function."
+    } finally {
+        Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    }
+}
+
 function Uninstall-Dc {
     $helper = Join-Path $InstallDir 'dc-helper.exe'
     Say 'This will remove:'
@@ -233,5 +282,9 @@ function Uninstall-Dc {
     Say 'dc is removed. Open a new PowerShell window to drop the dc function from running sessions.'
 }
 
-if ($DcState.Mode -eq 'uninstall') { Uninstall-Dc } else { Install-Dc }
+switch ($DcState.Mode) {
+    'uninstall' { Uninstall-Dc }
+    'update' { Update-DcInstall }
+    default { Install-Dc }
+}
 }
