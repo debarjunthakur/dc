@@ -137,3 +137,18 @@ func (ix *Index) Complete(prefix string, limit int) []Entry {
 	}
 	return ix.Entries[lo:hi]
 }
+
+// Added returns the entries of cur that are not in prev. Both must be sorted.
+func Added(prev, cur []Entry) []Entry {
+	var out []Entry
+	i := 0
+	for _, e := range cur {
+		for i < len(prev) && less(prev[i], e) {
+			i++
+		}
+		if i == len(prev) || prev[i] != e {
+			out = append(out, e)
+		}
+	}
+	return out
+}
