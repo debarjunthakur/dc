@@ -24,7 +24,7 @@ mkdir "$T/fx/plain/later" # created after the scan: only reachable as a path
 
 # Stub editors record where they ran and with which arguments.
 LOG=$T/runs.log
-for c in code nano vi claude opencode extra; do
+for c in code nano vi claude opencode codex agy extra; do
   printf '#!/bin/sh\necho "%s|$(pwd)|$*" >> "%s"\n' "$c" "$LOG" > "$T/bin/$c"
   chmod +x "$T/bin/$c"
 done
@@ -76,7 +76,7 @@ in_shell 'dc vi .' >/dev/null;    check "dc vi . runs in the current folder" "vi
 in_shell 'dc code .' >/dev/null;  check "dc code . runs in the current folder" "code|$(cd "$T/fx/plain" && pwd)|." "$(cat "$LOG")"
 in_shell 'dc code ../work/alpha' >/dev/null
 check "dc code PATH runs in that path" "code|$(cd "$T/fx/work/alpha" && pwd)|." "$(cat "$LOG")"
-for c in claude opencode; do
+for c in claude opencode codex agy; do
   in_shell "dc $c alpha" >/dev/null
   check "dc $c NAME starts it inside the target" "$c|$(cd "$T/fx/work/alpha" && pwd)|" "$(cat "$LOG")"
 done
@@ -149,7 +149,7 @@ if [ "$SH" = bash ]; then
   out=$(in_shell 'COMP_WORDS=(dc co); COMP_CWORD=1; _dc_complete_bash; printf "%s
 " "${COMPREPLY[@]}" | sort | tr "
 " " "')
-  check "bash Tab completion offers commands and folders" "code code " "$out"
+  check "bash Tab completion offers commands and folders" "code code codex " "$out"
   out=$(in_shell 'COMP_WORDS=(dc cd ../); COMP_CWORD=2; _dc_complete_bash; printf "%s
 " "${COMPREPLY[@]}" | head -1')
   case $out in ../*) ok "bash Tab completion after cd completes paths" ;; *) bad "cd path completion" "$out" ;; esac

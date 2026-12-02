@@ -7,13 +7,15 @@ dc api                 # go to the folder called "api" (picker if several)
 dc code api            # open it in VS Code, then ask whether this shell should go there too
 dc claude api          # start Claude Code in it
 dc opencode api        # start opencode in it
+dc codex api           # start Codex CLI in it
+dc agy api             # start Antigravity CLI in it
 dc nano .              # run nano in the current folder
 dc ignore AppData      # never index folders called AppData again
 dc --update            # update dc to the latest release
 dc ..                  # same as cd .. (also dc ../.., dc ~, dc -, dc /any/path)
 ```
 
-Want your own tool in there (`dc codex api`, `dc cursor api`, ...)? It is a one-line change to [`_.json`](_.json): see [Contributing](#contributing).
+Want your own tool in there (`dc aider api`, `dc cursor api`, ...)? It is a one-line change to [`_.json`](_.json): see [Contributing](#contributing).
 
 Folders only: dc never indexes or matches files. A small background watcher keeps the index current, so a folder you create now is findable about a quarter of a second later. There are no delays, animations or countdowns, and no telemetry: the only network access is downloading dc when you install it or run `dc --update`.
 
@@ -101,8 +103,10 @@ Check a download yourself with `sha256sum -c checksums.txt` (macOS: `shasum -a 2
 | `vi` | `vi` | vi or Vim |
 | `claude` | `claude` | [Claude Code](https://claude.com/claude-code) |
 | `opencode` | `opencode` | [opencode](https://opencode.ai) |
+| `codex` | `codex` | [OpenAI Codex CLI](https://github.com/openai/codex) |
+| `agy` | `agy` | [Antigravity CLI](https://antigravity.google) |
 
-dc does not install these tools: the program must already be on your PATH. Terminal tools such as `claude` and `opencode` take over the current terminal; when you quit them you are back in your shell.
+dc does not install these tools: the program must already be on your PATH. Terminal tools such as `claude`, `opencode`, `codex` and `agy` take over the current terminal; when you quit them you are back in your shell.
 
 - The list comes from [`_.json`](_.json). `dc-helper commands` prints what your install has, including your own.
 - For commands only you need, use the `commands` file (see [Configuration](#configuration)). For tools others use too, [add them to `_.json`](#contributing).
@@ -211,28 +215,28 @@ How to write `run`:
 
 | The tool | `run` | `dc NAME api` does, inside `api` |
 |---|---|---|
-| is a terminal app that works on the current folder | `"codex"` | `codex` |
+| is a terminal app that works on the current folder | `"aider"` | `aider` |
 | needs to be told which folder to open | `"code ."` | `code .` |
 | needs flags | `"mytool --here ."` | `mytool --here .` |
 | has a program name that differs from the word you want to type | `name` `"cursor"`, `run` `"cursor-agent"` | `cursor-agent` |
 
 There are no quotes, variables, pipes, `&&` or paths: `run` is split on spaces and the program is started directly. The same entry must work on Windows, macOS and Linux.
 
-#### Walkthrough: adding `codex`
+#### Walkthrough: adding `aider`
 
 1. Fork the repository on GitHub, then clone your fork and make a branch:
 
    ```sh
    git clone https://github.com/YOUR-NAME/dc
    cd dc
-   git checkout -b add-codex
+   git checkout -b add-aider
    ```
 
 2. Add one line to `_.json`. Mind the comma after the entry above it; JSON allows none after the last one.
 
    ```json
-     { "name": "opencode", "run": "opencode", "about": "opencode, an AI coding agent, started inside the folder" },
-     { "name": "codex",    "run": "codex",    "about": "OpenAI Codex CLI, an AI coding agent, started inside the folder" }
+     { "name": "agy",      "run": "agy",      "about": "Antigravity CLI, an AI coding agent, started inside the folder" },
+     { "name": "aider",    "run": "aider",    "about": "Aider, an AI coding agent, started inside the folder" }
    ]
    ```
 
@@ -251,8 +255,8 @@ There are no quotes, variables, pipes, `&&` or paths: `run` is split on spaces a
    go build -o dc-helper ./cmd/dc-helper
    export DC_HELPER=$PWD/dc-helper
    . shell/dc.sh
-   "$DC_HELPER" commands   # codex is listed
-   dc codex .              # codex starts here
+   "$DC_HELPER" commands   # aider is listed
+   dc aider .              # aider starts here
    ```
 
    ```powershell
@@ -261,7 +265,7 @@ There are no quotes, variables, pipes, `&&` or paths: `run` is split on spaces a
    $env:DC_HELPER = "$PWD\dc-helper.exe"
    . .\shell\dc.ps1
    & $env:DC_HELPER commands
-   dc codex .
+   dc aider .
    ```
 
 5. Add the tool to the table under [Commands](#commands), commit, push, and open a pull request. Say which operating systems you tried it on and link the tool's home page.
@@ -276,7 +280,7 @@ Entries ship to every user and run on their machines, so each pull request is re
 
 #### Just for yourself
 
-No pull request needed: put a line in your `commands` file (see [Configuration](#configuration)), for example `codex=` to run `codex` with no arguments.
+No pull request needed: put a line in your `commands` file (see [Configuration](#configuration)), for example `aider=` to run `aider` with no arguments.
 
 ### Bigger changes
 

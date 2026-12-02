@@ -27,7 +27,7 @@ Describe 'dc.ps1' {
         $script:log = Join-Path $script:tmp 'runs.log'
         $bin = Join-Path $script:tmp 'bin'
         New-Item -ItemType Directory -Path $bin | Out-Null
-        foreach ($c in 'code', 'nano', 'vi', 'claude', 'opencode', 'extra') {
+        foreach ($c in 'code', 'nano', 'vi', 'claude', 'opencode', 'codex', 'agy', 'extra') {
             if ($env:OS -eq 'Windows_NT') {
                 Set-Content -Path (Join-Path $bin "$c.cmd") -Value "@echo off`r`necho $c^|%CD%^|%* >> `"$script:log`""
             } else {
@@ -120,7 +120,7 @@ Describe 'dc.ps1' {
             Set-Content $script:log ''
             dc code .; (Ran) | Should -Be ("code|" + (Join-Path $script:fx 'plain') + "|.")
         }
-        It 'dc <c> NAME starts it inside the target' -ForEach @(@{ c = 'claude' }, @{ c = 'opencode' }) {
+        It 'dc <c> NAME starts it inside the target' -ForEach @(@{ c = 'claude' }, @{ c = 'opencode' }, @{ c = 'codex' }, @{ c = 'agy' }) {
             dc $c alpha
             Ran | Should -Be ("$c|" + (Join-Path $script:fx 'work\alpha') + "|")
         }

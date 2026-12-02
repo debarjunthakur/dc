@@ -42,7 +42,7 @@ func TestBuiltinCommandsFileIsValid(t *testing.T) {
 			t.Errorf("%q: about must be one non-empty line", c.Name)
 		}
 	}
-	for _, n := range []string{"code", "nano", "vi", "claude", "opencode"} {
+	for _, n := range []string{"code", "nano", "vi", "claude", "opencode", "codex", "agy"} {
 		if !seen[n] {
 			t.Errorf("built-in command %q is missing", n)
 		}
