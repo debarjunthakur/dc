@@ -57,8 +57,7 @@ Check a download yourself with `sha256sum -c checksums.txt` (macOS: `shasum -a 2
 | `dc` | go to your home folder |
 | `dc NAME` | go to the folder called `NAME`. One match: immediate. Several: a numbered picker (`fzf` if installed). Enter or Ctrl-C cancels and changes nothing. |
 | `dc COMMAND TARGET` | run `COMMAND` in `TARGET` as a child process; your shell stays where it is (see below) |
-| `dc PATH` | exactly like `cd PATH`: `dc ..`, `dc ../..`, `dc ~`, `dc -` (previous folder), `dc /abs/path`. In bash and zsh also `dc -P PATH` and `dc -L PATH` |
-| `dc cd PATH` | the same, spelled out (`dc cd ..`) |
+| `dc PATH` | exactly like `cd PATH`: `dc ..`, `dc ../..`, `dc ~`, `dc -` (previous folder), `dc /abs/path`. In bash and zsh also `dc -P PATH` and `dc -L PATH`. (The older spelling `dc cd PATH` still works.) |
 | `dc --help` | usage |
 
 **Targets.** A *path-like* target is a literal path relative to the current folder and never touches the index: `.`, `..`, `../..`, `~`, anything starting with `/` or `\`, anything containing a slash (Windows also `C:`). Any other word is looked up by name. Matching is by folder name, case-insensitive, best tier first: exact, then prefix, then substring, then fuzzy subsequence (`zbra` finds `zebra-crossing`).

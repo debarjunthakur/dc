@@ -1,7 +1,7 @@
 # dc - directory commander (bash and zsh). Source this file from your profile.
 #   dc NAME            go to the folder called NAME
 #   dc COMMAND TARGET  run COMMAND (code, nano, vi, or any in the commands file) in TARGET
-#   dc cd PATH         same as cd PATH
+#   dc PATH            same as cd PATH (dc .., dc -, dc ~/x; "dc cd PATH" also works)
 # It is a shell function because only the shell itself can change its own directory.
 
 _dc_helper() { command "${DC_HELPER:-dc-helper}" "$@"; }

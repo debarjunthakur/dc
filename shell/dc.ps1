@@ -1,7 +1,7 @@
 # dc - directory commander (PowerShell 5.1 and 7+). Dot-source this file from your profile.
 #   dc NAME            go to the folder called NAME
 #   dc COMMAND TARGET  run COMMAND (code, nano, vi, or any in the commands file) in TARGET
-#   dc cd PATH         same as Set-Location PATH
+#   dc PATH            same as Set-Location PATH (dc .., dc -, dc ~/x; "dc cd PATH" also works)
 # It is a function because only the shell itself can change its own directory.
 
 function Get-DcHelper {
