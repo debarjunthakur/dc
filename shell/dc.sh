@@ -108,7 +108,8 @@ _dc_usage() {
 usage: dc                      go to the home folder
        dc NAME                 go to the folder called NAME (picker when several match)
        dc COMMAND TARGET       run COMMAND (code, nano, vi, or from the commands file) in TARGET
-       dc cd PATH              same as cd PATH
+       dc PATH                 same as cd PATH (dc .., dc ../.., dc ~, dc -, dc /abs/path)
+       dc cd PATH              the same, spelled out
 flags: --cd     always change this shell to the folder after COMMAND, no question
        --no-cd  never change this shell's folder after COMMAND, no question
 TARGET is a name from the index, or a path (., .., ../.., ~, anything with a slash).
@@ -128,6 +129,8 @@ dc() {
     shift
     i=$((i - 1))
   done
+
+  case ${1-} in -|-L|-P|-e|-@|--) builtin cd "$@"; return ;; esac # cd's own "previous folder" and options
 
   case $# in
     0) builtin cd -- "$HOME"; return ;;

@@ -82,7 +82,8 @@ function Show-DcUsage {
 usage: dc                      go to the home folder
        dc NAME                 go to the folder called NAME (picker when several match)
        dc COMMAND TARGET       run COMMAND (code, nano, vi, or from the commands file) in TARGET
-       dc cd PATH              same as Set-Location PATH
+       dc PATH                 same as Set-Location PATH (dc .., dc ../.., dc ~, dc -, dc C:\x)
+       dc cd PATH              the same, spelled out
 flags: --cd     always change this shell to the folder after COMMAND, no question
        --no-cd  never change this shell's folder after COMMAND, no question
 TARGET is a name from the index, or a path (., .., ../.., ~, anything with a slash).
@@ -102,6 +103,7 @@ function dc {
     if ($rest.Count -eq 0) { Set-Location -LiteralPath $HOME; return }
     if ($rest.Count -eq 1) {
         if ($rest[0] -eq 'cd') { Set-Location -LiteralPath $HOME; return }
+        if ($rest[0] -eq '-') { Set-Location -; return } # previous folder (PowerShell 6.2+)
         $dir = Resolve-DcTarget $rest[0]
         if ($dir) { Set-Location -LiteralPath $dir }
         return

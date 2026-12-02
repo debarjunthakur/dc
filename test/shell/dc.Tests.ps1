@@ -75,6 +75,9 @@ Describe 'dc.ps1' {
         It 'dc cd ..' { dc cd ..; Here | Should -Be $script:fx }
         It 'dc cd ../..' { dc cd ../..; Here | Should -Be $script:tmp }
         It 'dc .. is a literal path' { dc ..; Here | Should -Be $script:fx }
+        It 'dc ../.. is cd ../..' { dc ../..; Here | Should -Be $script:tmp }
+        It 'dc ~ goes home' { dc ~; Here | Should -Be (Get-Item $HOME).FullName }
+        It 'dc - goes back like cd -' -Skip:($PSVersionTable.PSVersion -lt [version]'6.2') { dc ..; dc -; Here | Should -Be (Join-Path $script:fx 'plain') }
         It 'a path with a slash skips the index' { dc ./later; Here | Should -Be (Join-Path $script:fx 'plain\later') }
         It 'a bare name is never a relative path' { { Dc-Strict later } | Should -Throw }
         It 'dc code with no target is the folder named code' { dc code; Here | Should -Be (Join-Path $script:fx 'code') }
