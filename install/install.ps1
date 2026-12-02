@@ -8,6 +8,9 @@
 # Testing hooks: DC_PROFILES (semicolon separated profile files to edit), DC_SKIP_PATH=1 (leave the user PATH alone).
 param([switch]$Auto, [switch]$Manual, [switch]$Uninstall, [switch]$Yes, [switch]$NoService)
 
+# Everything runs inside this block so nothing leaks into your session when piped to iex.
+& {
+$DcState = @{ Mode = ''; Steps = @(); Helper = '' }
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 
@@ -18,10 +21,10 @@ $Base = if ($env:DC_BASE_URL) { $env:DC_BASE_URL }
 $InstallDir = if ($env:DC_INSTALL_DIR) { $env:DC_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'dc' }
 $MarkBegin = '# >>> dc (directory commander) >>>'
 $MarkEnd = '# <<< dc <<<'
-$Mode = if ($Uninstall) { 'uninstall' } elseif ($Manual) { 'manual' } elseif ($Auto) { 'auto' } else { '' }
+$DcState.Mode = if ($Uninstall) { 'uninstall' } elseif ($Manual) { 'manual' } elseif ($Auto) { 'auto' } else { '' }
 
 function Say([string]$Text) { Write-Host $Text }
-function Fail([string]$Text) { Write-Host "dc installer: $Text" -ForegroundColor Red; throw "dc installer: $Text" }
+function Fail([string]$Text) { throw "dc installer: $Text" }
 
 function Test-HasConsole { return -not [Console]::IsInputRedirected }
 
@@ -34,16 +37,16 @@ function Ask([string]$Prompt) {
 }
 
 function Select-Mode {
-    if ($Mode) { return }
-    if ($Yes) { $script:Mode = 'auto'; return }
+    if ($DcState.Mode) { return }
+    if ($Yes) { $DcState.Mode = 'auto'; return }
     if (-not (Test-HasConsole)) { Fail 'no terminal to ask on; re-run with -Auto -Yes (or -Manual -Yes)' }
     Say 'Install dc automatically, or step by step?'
     Say '  [a] Auto    - install, set up PowerShell, and start the background watcher (Task Scheduler, no admin)'
     Say '  [m] Manual  - show each command and run it only when you say so; no background task'
     $answer = Read-Host 'Choose [a/m]'
     switch -regex ($answer) {
-        '^(a|auto)$' { $script:Mode = 'auto' }
-        '^(m|manual)$' { $script:Mode = 'manual' }
+        '^(a|auto)$' { $DcState.Mode = 'auto' }
+        '^(m|manual)$' { $DcState.Mode = 'manual' }
         default { Fail 'nothing changed: please answer a or m' }
     }
 }
@@ -110,33 +113,33 @@ function Update-UserPath([string]$Dir, [bool]$Add) {
 
 # --- steps ---------------------------------------------------------------------
 
-$script:Steps = @()
-function Add-Step([string]$What, [string]$Show, [scriptblock]$Do, $Arg = $null) { $script:Steps += [pscustomobject]@{ What = $What; Show = $Show; Do = $Do; Arg = $Arg } }
+$DcState.Steps = @()
+function Add-Step([string]$What, [string]$Show, [scriptblock]$Do, $Arg = $null) { $DcState.Steps += [pscustomobject]@{ What = $What; Show = $Show; Do = $Do; Arg = $Arg } }
 
 function Build-Steps {
-    $script:arch = Get-Arch
-    $script:helperAsset = "dc-helper_windows_$script:arch.exe"
-    $script:watcherAsset = "dc-watcher_windows_$script:arch.exe"
-    $script:tmp = Join-Path ([IO.Path]::GetTempPath()) ('dc-install-' + [guid]::NewGuid().ToString('N'))
-    $script:helper = Join-Path $InstallDir 'dc-helper.exe'
-    $script:watcher = Join-Path $InstallDir 'dc-watcher.exe'
+    $DcState.arch = Get-Arch
+    $DcState.helperAsset = "dc-helper_windows_$($DcState.arch).exe"
+    $DcState.watcherAsset = "dc-watcher_windows_$($DcState.arch).exe"
+    $DcState.tmp = Join-Path ([IO.Path]::GetTempPath()) ('dc-install-' + [guid]::NewGuid().ToString('N'))
+    $DcState.helper = Join-Path $InstallDir 'dc-helper.exe'
+    $DcState.watcher = Join-Path $InstallDir 'dc-watcher.exe'
 
-    Add-Step "Create $InstallDir" "New-Item -ItemType Directory -Force '$InstallDir'" { New-Item -ItemType Directory -Force $InstallDir | Out-Null; New-Item -ItemType Directory -Force $script:tmp | Out-Null }
-    Add-Step "Download dc-helper and dc-watcher for windows/$script:arch from $Base" "Invoke-WebRequest $Base/$script:helperAsset, $Base/$script:watcherAsset, $Base/checksums.txt" {
-        Get-DcFile "$Base/$script:helperAsset" (Join-Path $script:tmp $script:helperAsset)
-        Get-DcFile "$Base/$script:watcherAsset" (Join-Path $script:tmp $script:watcherAsset)
-        Get-DcFile "$Base/checksums.txt" (Join-Path $script:tmp 'checksums.txt')
+    Add-Step "Create $InstallDir" "New-Item -ItemType Directory -Force '$InstallDir'" { New-Item -ItemType Directory -Force $InstallDir | Out-Null; New-Item -ItemType Directory -Force $($DcState.tmp) | Out-Null }
+    Add-Step "Download dc-helper and dc-watcher for windows/$($DcState.arch) from $Base" "Invoke-WebRequest $Base/$($DcState.helperAsset), $Base/$($DcState.watcherAsset), $Base/checksums.txt" {
+        Get-DcFile "$Base/$($DcState.helperAsset)" (Join-Path $($DcState.tmp) $($DcState.helperAsset))
+        Get-DcFile "$Base/$($DcState.watcherAsset)" (Join-Path $($DcState.tmp) $($DcState.watcherAsset))
+        Get-DcFile "$Base/checksums.txt" (Join-Path $($DcState.tmp) 'checksums.txt')
     }
     Add-Step "Verify the downloads' SHA-256 checksums (aborts on mismatch)" "Get-FileHash -Algorithm SHA256 <each download> and compare with checksums.txt" {
-        Test-Sum (Join-Path $script:tmp $script:helperAsset) $script:helperAsset (Join-Path $script:tmp 'checksums.txt')
-        Test-Sum (Join-Path $script:tmp $script:watcherAsset) $script:watcherAsset (Join-Path $script:tmp 'checksums.txt')
+        Test-Sum (Join-Path $($DcState.tmp) $($DcState.helperAsset)) $($DcState.helperAsset) (Join-Path $($DcState.tmp) 'checksums.txt')
+        Test-Sum (Join-Path $($DcState.tmp) $($DcState.watcherAsset)) $($DcState.watcherAsset) (Join-Path $($DcState.tmp) 'checksums.txt')
     }
-    Add-Step "Stop a running watcher, if any, so its files can be replaced" "& '$script:helper' service stop" {
-        if (Test-Path -LiteralPath $script:helper) { & $script:helper service stop }
+    Add-Step "Stop a running watcher, if any, so its files can be replaced" "& '$($DcState.helper)' service stop" {
+        if (Test-Path -LiteralPath $($DcState.helper)) { & ($DcState.helper) service stop }
     }
     Add-Step "Install dc-helper.exe and dc-watcher.exe (the console-less watcher) into $InstallDir" "Copy-Item <downloads> '$InstallDir'" {
-        Copy-Item (Join-Path $script:tmp $script:helperAsset) $script:helper -Force
-        Copy-Item (Join-Path $script:tmp $script:watcherAsset) $script:watcher -Force
+        Copy-Item (Join-Path $($DcState.tmp) $($DcState.helperAsset)) $($DcState.helper) -Force
+        Copy-Item (Join-Path $($DcState.tmp) $($DcState.watcherAsset)) $($DcState.watcher) -Force
     }
     Add-Step "Add $InstallDir to your user PATH (no admin; effective in new shells)" "[Environment]::SetEnvironmentVariable('Path', '$InstallDir;...', 'User')" { Update-UserPath $InstallDir $true }
 
@@ -147,38 +150,38 @@ function Build-Steps {
         Say "  note: your execution policy is AllSigned, which blocks unsigned profile scripts such as dc.ps1; dc will not load until you change it."
     }
 
-    Add-Step "Write the dc PowerShell function to <data dir>\dc.ps1" "& '$script:helper' init powershell > <data dir>\dc.ps1" {
-        $data = ((& $script:helper paths) | Where-Object { $_ -like 'data *' } | Select-Object -First 1).Substring(5)
+    Add-Step "Write the dc PowerShell function to <data dir>\dc.ps1" "& '$($DcState.helper)' init powershell > <data dir>\dc.ps1" {
+        $data = ((& ($DcState.helper) paths) | Where-Object { $_ -like 'data *' } | Select-Object -First 1).Substring(5)
         New-Item -ItemType Directory -Force $data | Out-Null
-        & $script:helper init powershell | Set-Content -LiteralPath (Join-Path $data 'dc.ps1') -Encoding UTF8
+        & ($DcState.helper) init powershell | Set-Content -LiteralPath (Join-Path $data 'dc.ps1') -Encoding UTF8
     }
     foreach ($p in Get-ProfileFiles) {
         Add-Step "Add the dc block to $p, once" "Add-Content '$p' (a marked block that dot-sources dc.ps1)" {
             param($file)
-            $data = ((& $script:helper paths) | Where-Object { $_ -like 'data *' } | Select-Object -First 1).Substring(5)
+            $data = ((& ($DcState.helper) paths) | Where-Object { $_ -like 'data *' } | Select-Object -First 1).Substring(5)
             Add-ProfileBlock $file (Join-Path $data 'dc.ps1')
         } $p
     }
     if ($env:DC_ROOTS) {
         Add-Step "Save the folders to index (DC_ROOTS) to ~\.dc\roots" "Set-Content ~\.dc\roots" {
-            $settings = ((& $script:helper paths) | Where-Object { $_ -like 'settings *' } | Select-Object -First 1).Substring(9)
+            $settings = ((& ($DcState.helper) paths) | Where-Object { $_ -like 'settings *' } | Select-Object -First 1).Substring(9)
             New-Item -ItemType Directory -Force $settings | Out-Null
             Set-Content -LiteralPath (Join-Path $settings 'roots') -Value ($env:DC_ROOTS -split ';')
         }
     }
-    Add-Step "Build the first folder index" "& '$script:helper' scan" { & $script:helper scan }
-    if ($Mode -eq 'auto' -and -not $NoService) {
-        Add-Step "Start the background watcher (Task Scheduler task 'dc-watcher', runs at your logon, no admin)" "& '$script:helper' service install" {
-            & $script:helper service install
+    Add-Step "Build the first folder index" "& '$($DcState.helper)' scan" { & ($DcState.helper) scan }
+    if ($DcState.Mode -eq 'auto' -and -not $NoService) {
+        Add-Step "Start the background watcher (Task Scheduler task 'dc-watcher', runs at your logon, no admin)" "& '$($DcState.helper)' service install" {
+            & ($DcState.helper) service install
             if ($LASTEXITCODE -ne 0) { Say '  (could not create the task; run dc-helper scan to refresh the index by hand)' }
         }
     }
-    $script:TmpDir = $script:tmp
+    $DcState.TmpDir = $($DcState.tmp)
 }
 
 function Invoke-Steps {
-    foreach ($s in $script:Steps) {
-        if ($Mode -eq 'manual') {
+    foreach ($s in $($DcState.Steps)) {
+        if ($DcState.Mode -eq 'manual') {
             Say ''
             Say $s.What
             Say "  > $($s.Show)"
@@ -192,13 +195,13 @@ function Install-Dc {
     Select-Mode
     Build-Steps
     Say ''
-    if ($Mode -eq 'auto') {
+    if ($DcState.Mode -eq 'auto') {
         $roots = if ($env:DC_ROOTS) { $env:DC_ROOTS } else { "$HOME (your home folder; change it in ~\.dc\roots)" }
         Say 'dc will do the following (no admin rights needed):'
         Say "  Folders indexed: $roots"
         Say $(if ($NoService) { '  Background watcher: none (-NoService)' } else { "  Background watcher: Task Scheduler task 'dc-watcher' (runs at logon, current user)" })
         Say '  Undo everything later: re-run this installer with -Uninstall'
-        foreach ($s in $script:Steps) { Say "  - $($s.What)"; Say "      > $($s.Show)" }
+        foreach ($s in $($DcState.Steps)) { Say "  - $($s.What)"; Say "      > $($s.Show)" }
         Say ''
         if (-not (Ask 'Go ahead? [y/N] ')) { Say 'Nothing was changed.'; return }
     } else {
@@ -206,11 +209,11 @@ function Install-Dc {
         Say 'No background task is created, so new folders will not appear until you run: dc-helper scan'
     }
     Invoke-Steps
-    if ($script:TmpDir -and (Test-Path $script:TmpDir)) { Remove-Item -Recurse -Force $script:TmpDir }
+    if ($($DcState.TmpDir) -and (Test-Path $($DcState.TmpDir))) { Remove-Item -Recurse -Force $($DcState.TmpDir) }
     Say ''
     Say 'Done. Open a new PowerShell window and try: dc --help'
     Say 'If Windows SmartScreen warns about dc-helper.exe, see the README ("unsigned binaries").'
-    if ($Mode -eq 'manual') { Say 'Reminder: new folders appear only after you run: dc-helper scan   (or start the watcher: dc-helper service install)' }
+    if ($DcState.Mode -eq 'manual') { Say 'Reminder: new folders appear only after you run: dc-helper scan   (or start the watcher: dc-helper service install)' }
 }
 
 function Uninstall-Dc {
@@ -230,7 +233,5 @@ function Uninstall-Dc {
     Say 'dc is removed. Open a new PowerShell window to drop the dc function from running sessions.'
 }
 
-# Dot-sourcing (as the tests do) only loads the functions.
-if ($MyInvocation.InvocationName -ne '.') {
-    if ($Mode -eq 'uninstall') { Uninstall-Dc } else { Install-Dc }
+if ($DcState.Mode -eq 'uninstall') { Uninstall-Dc } else { Install-Dc }
 }
