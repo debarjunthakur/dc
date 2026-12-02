@@ -1,23 +1,34 @@
 # hpt
 
-Jump to any project folder by name, or open an editor or AI coding agent in it, from any shell on Windows, macOS and Linux.
+Type a project's name from anywhere and you are back in your coding agent.
 
 ```text
-hpt api                 # go to the folder called "api" (picker if several)
+hpt resume api              # go to api and continue the agent session you had there
+hpt resume                  # pick from the folders you used agents in
+hpt resume api web infra    # all three back, one tab each
+hpt claude api web infra    # or three new sessions, one tab each
+```
+
+<!-- Demo GIF goes here (docs/demo.gif): hpt resume api web infra from a freshly opened terminal. -->
+> _Demo GIF coming soon._
+
+It is also a quick way to move around:
+
+```text
+hpt api                 # go to the folder called "api" (a list if there are several)
 hpt code api            # open it in VS Code, then ask whether this shell should go there too
-hpt claude api          # start Claude Code in it
-hpt opencode api        # start opencode in it
-hpt codex api           # start Codex CLI in it
-hpt agy api             # start Antigravity CLI in it
+hpt claude api          # start Claude Code in it (also: opencode, codex, agy)
 hpt nano .              # run nano in the current folder
 hpt ignore AppData      # never index folders called AppData again
 hpt --update            # update hpt to the latest release
 hpt ..                  # same as cd .. (also hpt ../.., hpt ~, hpt -, hpt /any/path)
 ```
 
-Want your own tool in there (`hpt aider api`, `hpt cursor api`, ...)? One line in [`_.json`](_.json) makes it work; [Contributing](#contributing) lists everything a pull request needs.
+Windows, macOS and Linux; PowerShell, bash, zsh and fish. Want your own tool in there (`hpt aider api`, `hpt cursor api`, ...)? One line in [`_.json`](_.json) makes it work; [Contributing](#contributing) lists everything a pull request needs.
 
 Folders only: hpt never indexes or matches files. A small background watcher keeps the index current, so a folder you create now is findable about a quarter of a second later. There are no delays, animations or countdowns, and no telemetry: the only network access is downloading hpt when you install it or run `hpt --update`.
+
+**Tools like this exist.** `zoxide` and `autojump` jump to folders very well, most coding agents can resume their own last session, and other projects also resume agent sessions. hpt joins those up behind one short command: a folder by name, then the agent you last used there, in as many tabs as you ask for.
 
 ## Install
 
@@ -27,7 +38,7 @@ macOS and Linux:
 curl -fsSL https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/install.sh | sh
 ```
 
-Windows (PowerShell 5.1 or 7):
+Windows (run in PowerShell 5.1 or 7; Git Bash is set up too if you have it):
 
 ```powershell
 irm https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/install.ps1 | iex
@@ -37,7 +48,7 @@ Open a new terminal afterwards. The installer needs **no admin rights**. It firs
 
 | | Auto | Manual |
 |---|---|---|
-| What it does | Lists everything it will do (folders to index, the service or task and its name, how to undo it), asks `Go ahead? [y/N]`, then installs, adds the shell function, builds the index and starts the watcher. | Shows each command and what it does and runs it only if you answer `y`. |
+| What it does | Lists everything it will do (folders to index, the service or task and its name, how to undo it), asks `Go ahead? [Y/n]` (Enter means yes), then installs, adds the shell function, builds the index and starts the watcher. | Shows each command and what it does and runs it only if you answer `y`. |
 | Background watcher | Yes: systemd user service / launchd LaunchAgent / Task Scheduler task | **No.** New folders are not found until you run `hpt-helper scan` again (or later run `hpt-helper service install`). |
 
 Pass the choice up front: `... | sh -s -- --manual` and `... | sh -s -- --auto`; on Windows `& ([scriptblock]::Create((irm <url>))) -Manual`. Other flags: `--yes`/`-Yes` (no questions, for scripts), `--no-service`/`-NoService` (auto without the watcher), `--uninstall`/`-Uninstall`. Questions are read from the terminal, so piping into `sh` works; with no terminal and no `--yes` the installer changes nothing.
@@ -46,7 +57,7 @@ What it changes:
 
 - Downloads `hpt-helper` for your OS and CPU (amd64 or arm64) from the latest GitHub Release and **verifies its SHA-256** against the release's `checksums.txt`; a mismatch aborts.
 - Installs to `~/.local/bin` (Windows: `%LOCALAPPDATA%\hpt`, which also holds `hpt-watcher.exe`) and puts it on your PATH.
-- Adds one marked block to your shell profiles (`~/.bashrc`, `~/.zshrc`; both PowerShell `profile.ps1` files). Re-running never duplicates it. On Windows it sets the current-user execution policy to `RemoteSigned` only if the policy would otherwise block your profile.
+- Sets up every shell it finds, and says which before changing anything. macOS and Linux: one marked block in `~/.bashrc` (macOS also `~/.bash_profile` if you have one), `~/.zshrc` and the PowerShell profile, and for fish a file of its own, `~/.config/fish/conf.d/hpt.fish`. Windows: both PowerShell `profile.ps1` files, and Git Bash's `~/.bashrc` (and `~/.bash_profile` if you have one). Re-running never duplicates anything. On Windows it sets the current-user execution policy to `RemoteSigned` only if the policy would otherwise block your profile.
 - Pin a version with `HPT_VERSION=v1.0.0`; choose the folders to index with `HPT_ROOTS=/path/a:/path/b` (Windows: semicolons).
 
 **Coming from `dc`?** `dc` is now called `hpt`, with no `dc` alias: run the installer above again. It lists the old install and, if you say yes, removes its service, profile lines and programs, and copies your `roots`, `exclude` and `commands` files without overwriting any.
@@ -57,19 +68,9 @@ What it changes:
 hpt --update
 ```
 
-It downloads the latest [GitHub Release](https://github.com/debarjunthakur/hpt/releases), verifies its SHA-256, replaces `hpt-helper` and the shell function, and restarts the watcher if you have one. Your profiles, settings and index stay as they are. If you already have the latest release it says so and changes nothing. Open a new terminal afterwards. It runs the installer's update mode, fetched from this repository's `main` branch.
+It downloads the latest [GitHub Release](https://github.com/debarjunthakur/hpt/releases), verifies its SHA-256, replaces `hpt-helper` and the shell functions, and restarts the watcher if you have one. Your profiles, settings and index stay as they are. If you already have the latest release it says so and changes nothing. Open a new terminal afterwards. It runs the installer's update mode, fetched from this repository's `main` branch (in Git Bash that is the PowerShell installer).
 
-`hpt --update` arrived in 0.2.0. To update from 0.1.0, run this once:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/install.sh | sh -s -- --update
-```
-
-```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/install.ps1))) -Update
-```
-
-If you installed with `HPT_INSTALL_DIR`, set it for that one command too (`hpt --update` finds the folder by itself).
+If you installed a shell after installing hpt, run the installer again to set it up.
 
 ### Unsigned binaries (SmartScreen and Gatekeeper)
 
@@ -87,8 +88,10 @@ Check a download yourself with `sha256sum -c checksums.txt` (macOS: `shasum -a 2
 | `hpt` | go to your home folder |
 | `hpt NAME` | go to the folder called `NAME`. One match: immediate. Several: a list you move through with the arrows, `j`/`k`, the mouse or number keys; Enter or a click chooses, Esc, `q` or Ctrl-C cancels. Where the terminal cannot do that it becomes a numbered prompt. |
 | `hpt COMMAND TARGET` | run `COMMAND` in `TARGET` as a child process; your shell stays where it is (see [Commands](#commands)) |
+| `hpt COMMAND A B C` | the same in several folders, a tab or window each (see [Several folders at once](#several-folders-at-once)) |
+| `hpt resume [NAME...]` | continue the last agent session there (see [Resume](#resume)) |
 | `hpt ignore NAME...` | never index folders called `NAME` again (see [Ignoring folders](#ignoring-folders)) |
-| `hpt PATH` | exactly like `cd PATH`: `hpt ..`, `hpt ../..`, `hpt ~`, `hpt -` (previous folder), `hpt /abs/path`. In bash and zsh also `hpt -P PATH` and `hpt -L PATH`. (The older spelling `hpt cd PATH` still works.) |
+| `hpt PATH` | exactly like `cd PATH`: `hpt ..`, `hpt ../..`, `hpt ~`, `hpt -` (previous folder), `hpt /abs/path`. In bash and zsh also `hpt -P PATH` and `hpt -L PATH`; in PowerShell `hpt -` needs 6.2 or newer, as `cd -` does. (The older spelling `hpt cd PATH` still works.) |
 | `hpt --update` | update to the latest release (see [Update](#update)) |
 | `hpt --help` | usage |
 
@@ -112,7 +115,8 @@ hpt does not install these tools: the program must already be on your PATH. Term
 
 - The list comes from [`_.json`](_.json). `hpt-helper commands` prints what your install has, including your own.
 - For commands only you need, use the `commands` file (see [Configuration](#configuration)). For tools others use too, [add them to `_.json`](#contributing).
-- A command word with no target is a folder name: `hpt claude` goes to a folder called `claude`. `cd` and `ignore` are reserved.
+- A command word with no target is a folder name: `hpt claude` goes to a folder called `claude`. `cd`, `ignore` and `resume` are reserved.
+- A command must be a program or script on your PATH: shell aliases and functions are not seen.
 - An unknown first word followed by a target is an error that lists the known commands.
 
 ### Resume
@@ -188,8 +192,43 @@ Every folder with that name, anywhere under your roots, and everything inside it
 
 ### Tab completion and suggestions
 
-- **bash, zsh:** Tab completes folder names and command names; after `cd` or for path-like words it completes directories.
-- **PowerShell 5.1 and 7:** Tab completion via `Register-ArgumentCompleter`. On PowerShell 7.2+ with PSReadLine you also get inline predictions of folder names; this is set up right after the first prompt appears so it never slows startup, and is skipped on older versions.
+- **bash, zsh, fish and PowerShell:** Tab completes folder names and command names; after `cd` or for path-like words it completes directories.
+- **PowerShell 7.2+ on Windows** with PSReadLine also gets inline predictions of folder names; this is set up right after the first prompt appears so it never slows startup.
+
+## Supported shells and terminals
+
+**Shells:** Windows PowerShell 5.1; PowerShell 7 on Windows, macOS and Linux; bash (3.2, as macOS ships it, and newer; Git Bash on Windows); zsh; fish (tested with 4.0). Every feature works in all of them.
+
+**Not supported yet: `cmd.exe` and Nushell.** fish or zsh inside MSYS2 are not set up by the installer; use `hpt-helper init fish` (or `zsh`).
+
+**Where several folders open.** hpt looks at the terminal you are typing in, not at what is installed:
+
+| You are in | Each folder gets |
+|---|---|
+| tmux, zellij or GNU screen (any system, also over SSH) | a window or tab of the multiplexer |
+| Windows Terminal | a tab |
+| iTerm2 | a tab |
+| Terminal.app | a window (a tab would need the Accessibility permission) |
+| WezTerm | a tab |
+| kitty | a tab if remote control is on, else a window |
+| GNOME Terminal, Konsole, XFCE Terminal | a tab |
+| any other terminal on a desktop (the old Windows console, mintty, VS Code's terminal, ...) | a new window: a console on Windows, Terminal on macOS, `x-terminal-emulator` or a known emulator on Linux |
+| no desktop, or over SSH, with tmux installed | a window of a new tmux session, attached |
+| anything else | one after another in this terminal, naming the next and offering to stop |
+
+Whenever a way fails, the next one takes over, so the last line always works.
+
+**What the list picker needs:** arrows, `j`/`k` and number keys work in any terminal; mouse click and wheel where the terminal reports them. With `TERM=dumb`, or where the input is not a real terminal (mintty without a pseudo console), you get a numbered prompt instead.
+
+**What has been tried**
+
+| | |
+|---|---|
+| Run for real | Windows 11: Windows Terminal tabs (from PowerShell and Git Bash), console windows, and the picker in a Windows pseudo console from PowerShell 5.1, PowerShell 7 and Git Bash. Linux (containers): bash 3.2 and 5, zsh, fish, PowerShell 7; tmux, GNU screen, `x-terminal-emulator` windows, XFCE Terminal |
+| Checked by CI only, on every push | macOS (its bash 3.2, zsh, fish and PowerShell 7) |
+| **Untested** | iTerm2, Terminal.app, kitty, WezTerm, GNOME Terminal, Konsole, zellij, tabs (as opposed to windows) in XFCE Terminal, real SSH sessions, a human clicking in a terminal, and `codex` and `agy` themselves |
+
+If your terminal does the wrong thing, [open an issue](https://github.com/debarjunthakur/hpt/issues).
 
 ## Configuration
 
@@ -205,7 +244,7 @@ Settings live in `~/.config/hpt/` (Windows: `%USERPROFILE%\.hpt\`). All files ar
 
 Example `commands`, one per line: `idea` (runs `idea .`), `claude=--continue` (`hpt claude api` now runs `claude --continue`), `nano=-l`. After changing `roots`, run `hpt-helper service restart`.
 
-The index cache, watcher log and socket live in `%LOCALAPPDATA%\hpt`, `~/Library/Application Support/hpt` or `$XDG_CONFIG_HOME/hpt` (`~/.config/hpt`). `HPT_DATA_DIR` and `HPT_CONFIG_DIR` relocate them.
+The index cache, watcher log, socket and the list of folders you used agents in (`recent`) live in `%LOCALAPPDATA%\hpt`, `~/Library/Application Support/hpt` or `$XDG_CONFIG_HOME/hpt` (`~/.config/hpt`). `HPT_DATA_DIR` and `HPT_CONFIG_DIR` relocate them.
 
 ### hpt-helper
 
@@ -244,7 +283,7 @@ curl -fsSL https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/ins
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/install.ps1))) -Uninstall
 ```
 
-It lists what it will remove and asks first. It removes the service or task, the profile lines, the binaries and the cache. Your `roots`, `exclude` and `commands` files are kept. (`hpt-helper --uninstall` alone removes the service and cache.)
+It lists what it will remove and asks first. It removes the service or task, the lines and files it added to your shells, the binaries, the cache and the list of recent folders. Your `roots`, `exclude`, `commands` and `defaults` files are kept. (`hpt-helper --uninstall` alone removes the service and cache.)
 
 ## Contributing
 
@@ -252,15 +291,17 @@ Contributions are welcome. The easiest and most useful one is teaching hpt about
 
 ### Add a command to `_.json`
 
-[`_.json`](_.json) at the top of the repository is the list of every built-in `hpt COMMAND TARGET`. It is compiled into `hpt-helper`, and the bash, zsh and PowerShell functions, Tab completion and error messages all read it from there. One line in this file is enough to make a new tool work, with no Go or shell code. A pull request also adds a row to the [Commands](#commands) table, and some names need a test updated (step 5).
+[`_.json`](_.json) at the top of the repository is the list of every built-in `hpt COMMAND TARGET`. It is compiled into `hpt-helper`, and every shell, Tab completion and the error messages read it from there. One line in this file is enough to make a new tool work, with no Go or shell code. A pull request also adds a row to the [Commands](#commands) table, and some names need a test updated (step 5).
 
-Each entry has three fields, all required:
+Each entry has these fields:
 
 | Field | Meaning | Rules |
 |---|---|---|
-| `name` | the word typed after `hpt` | lowercase letters, digits and `-`; unique; not `cd` or `ignore` |
-| `run` | what runs, with the target folder as its working directory | the program's name as found on PATH, then any arguments, separated by single spaces |
-| `about` | what it does | one short line |
+| `name` | the word typed after `hpt` | required; lowercase letters, digits and `-`; unique; not `cd`, `ignore` or `resume` |
+| `run` | what runs, with the target folder as its working directory | required; the program's name as found on PATH, then any arguments, separated by single spaces |
+| `about` | what it does | required; one short line |
+| `resume` | for AI agents: the whole command that continues the last session in the folder (`"claude --continue"`). Only commands with it work with `hpt resume` | optional; the same program as `run`, then arguments. Check it against the tool's `--help` or docs and say which in the pull request |
+| `gui` | `true` for programs that open their own window and return, like `code`: several folders then need no tabs | optional |
 
 How to write `run`:
 
@@ -286,7 +327,7 @@ There are no quotes, variables, pipes, `&&` or paths: `run` is split on spaces a
 2. Add one line to `_.json`, **after the last entry** (the shell tests expect the existing order). Mind the comma after the entry above it; JSON allows none after the last one.
 
    ```json
-     { "name": "agy",      "run": "agy",      "about": "Antigravity CLI, an AI coding agent, started inside the folder" },
+     { "name": "agy",      "run": "agy",      "resume": "agy --continue",      "about": "Antigravity CLI, an AI coding agent, started inside the folder" },
      { "name": "aider",    "run": "aider",    "about": "Aider, an AI coding agent, started inside the folder" }
    ]
    ```
@@ -328,6 +369,7 @@ There are no quotes, variables, pipes, `&&` or paths: `run` is split on spaces a
    go test ./...
    bash test/shell/test_hpt.sh bash
    zsh test/shell/test_hpt.sh zsh      # if you have zsh
+   fish test/shell/test_hpt.fish       # if you have fish
    ```
 
    ```powershell
@@ -374,15 +416,19 @@ Bug reports and ideas are welcome as [issues](https://github.com/debarjunthakur/
 |---|---|
 | `_.json`, `commands.go` | the built-in commands |
 | `cmd/hpt-helper` | the command-line program |
+| `internal/app` | what `hpt ...` does: parsing, lookup, remembering, resume, several folders |
+| `internal/picker` | the list you choose from |
+| `internal/launch` | running tools, and opening tabs and windows |
+| `internal/state` | remembered choices and recent folders |
 | `internal/index` | scanning, the cache file, lookup and ranking |
 | `internal/watch`, `internal/ipc` | the background watcher and how the shell talks to it |
 | `internal/service` | systemd, launchd and Task Scheduler |
 | `internal/config` | folders, settings files, the command list |
-| `shell/` | the `hpt` function for bash/zsh and PowerShell |
+| `shell/` | the `hpt` function for bash/zsh, fish and PowerShell: only what must be the shell's own |
 | `install/` | installers, including update and uninstall |
 | `test/` | integration, shell, installer and service tests |
 
-Guidelines: keep bash/zsh and PowerShell behaving the same; add a test with each change; prefer the standard library to a new dependency; nothing may send data anywhere or need admin rights; note design choices in [docs/DECISIONS.md](docs/DECISIONS.md). Every push and pull request runs the tests on Linux, macOS and Windows.
+Guidelines: put behaviour in the Go code, so every shell gets it; every feature needs a fallback that works on any OS, shell and terminal; add a test with each change; prefer the standard library to a new dependency; nothing may send data anywhere or need admin rights; note design choices in [docs/DECISIONS.md](docs/DECISIONS.md). Every push and pull request runs the tests on Linux, macOS and Windows.
 
 ## Manual build and test
 
@@ -390,11 +436,12 @@ Guidelines: keep bash/zsh and PowerShell behaving the same; add a test with each
 go build -o hpt-helper ./cmd/hpt-helper
 go test ./...                              # unit + watcher integration tests
 bash test/shell/test_hpt.sh bash            # also: zsh test/shell/test_hpt.sh zsh
+fish test/shell/test_hpt.fish
 bash test/linux/installer_test.sh          # installer in a clean HOME against a fake release
-pwsh -File test/windows/installer_test.ps1 # Windows installer (also powershell.exe); refuses if hpt is installed
+pwsh -File test/windows/installer_test.ps1 # Windows installer (also powershell.exe); refuses if hpt or dc is installed
 Invoke-Pester test/shell/hpt.Tests.ps1      # PowerShell function (Pester 5+)
 docker build -f test/linux/Dockerfile -t hpt-test . && docker run --rm hpt-test
 go run ./test/bench -n 1000000             # scan and lookup timings
 ```
 
-Releases: push a tag like `v0.2.0`; `.github/workflows/release.yml` tests, cross-compiles for windows, darwin and linux on amd64 and arm64, and attaches the binaries and `checksums.txt`. Design choices and their reasons: [docs/DECISIONS.md](docs/DECISIONS.md).
+Releases: push a tag like `v0.3.0`; `.github/workflows/release.yml` tests, cross-compiles for windows, darwin and linux on amd64 and arm64, and attaches the binaries and `checksums.txt`. Design choices and their reasons: [docs/DECISIONS.md](docs/DECISIONS.md).

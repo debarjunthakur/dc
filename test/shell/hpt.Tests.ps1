@@ -189,6 +189,16 @@ Describe 'hpt.ps1' {
         }
     }
 
+    Describe 'remembered folder' {
+        It 'y opens it without asking again; -no-default forgets it' {
+            $first = Join-Path $script:fx 'other\gamma'
+            $second = Join-Path $script:fx 'home\projects\gamma'
+            (Invoke-Typed 'hpt code gamma; hpt --cd code gamma' '2', 'y', 'n').Here | Should -Be $second
+            (Invoke-Typed 'hpt --cd code gamma -no-default' '1', 'n').Here | Should -Be $first
+            (Invoke-Typed 'hpt --cd code gamma --no-default' '2', 'n').Here | Should -Be $second
+        }
+    }
+
     Describe 'ignore' {
         It 'hpt ignore NAME... drops the folders and does not move' {
             New-Item -ItemType Directory -Path (Join-Path $script:fx 'junk\inside'), (Join-Path $script:fx 'trash2') -Force | Out-Null

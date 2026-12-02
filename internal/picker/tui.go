@@ -63,7 +63,12 @@ func show(t terminal, title string, items []string) (int, bool) {
 	defer signal.Stop(signals)
 	done := make(chan struct{})
 	defer restore()
-	defer close(done)
+	// under mu, so a redraw in progress finishes before the screen is restored
+	defer func() {
+		mu.Lock()
+		defer mu.Unlock()
+		close(done)
+	}()
 
 	io.WriteString(t, enter)
 	m.resize(t.size())

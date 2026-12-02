@@ -26,7 +26,8 @@ const (
 
 // Default returns the folder saved for "hpt command name". Names ignore case.
 func Default(file, command, name string) (string, bool) {
-	for _, line := range read(file) {
+	lines, _ := read(file)
+	for _, line := range lines {
 		if f := strings.SplitN(line, "\t", 3); len(f) == 3 && f[0] == command && strings.EqualFold(f[1], name) {
 			return f[2], true
 		}
@@ -84,7 +85,8 @@ func Record(file, path, tool string, when time.Time) error {
 // Recents returns the recorded folders, newest first.
 func Recents(file string) []Visit {
 	var out []Visit
-	for _, line := range read(file) {
+	lines, _ := read(file)
+	for _, line := range lines {
 		f := strings.SplitN(line, "\t", 3)
 		if len(f) != 3 {
 			continue
@@ -97,7 +99,8 @@ func Recents(file string) []Visit {
 	return out
 }
 
-func read(file string) []string {
+// read returns the file's lines; a file that does not exist yet has none.
+func read(file string) ([]string, error) {
 	var b []byte
 	var err error
 	for range 50 { // Windows refuses an open that meets the rename of a writer
@@ -106,7 +109,10 @@ func read(file string) []string {
 		}
 		time.Sleep(2 * time.Millisecond)
 	}
-	return strings.FieldsFunc(string(b), func(c rune) bool { return c == '\n' || c == '\r' })
+	if errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
+	return strings.FieldsFunc(string(b), func(c rune) bool { return c == '\n' || c == '\r' }), err
 }
 
 // update rewrites file with what change makes of its lines.
@@ -130,12 +136,16 @@ func update(file string, change func([]string) []string) error {
 	}
 	defer os.Remove(lock)
 
+	old, err := read(file)
+	if err != nil { // writing now would throw away what we could not read
+		return err
+	}
 	tmp, err := os.CreateTemp(dir, filepath.Base(file)+".tmp*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name()) // fails once renamed, which is the point
-	for _, line := range change(read(file)) {
+	for _, line := range change(old) {
 		if _, err := tmp.WriteString(line + "\n"); err != nil {
 			tmp.Close()
 			return err

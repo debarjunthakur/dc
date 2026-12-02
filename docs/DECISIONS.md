@@ -104,6 +104,11 @@ Every choice I made without asking, with the reason. Measurements come from this
 74. **In PowerShell on macOS or Linux** `hpt --update` runs the `sh` installer, and the inline predictor is Windows only (it speaks to the watcher over a named pipe).
 75. **bash 3.2 and `set -e`:** the wrapper calls the helper without `command`, which in that version ends the shell on failure even before `||`.
 
+## Installer prompt and honesty (0.3.0)
+
+76. **Auto install asks `Go ahead? [Y/n]`**: choosing "auto" already said yes, so Enter goes on. End of input is not Enter, and with no terminal nothing changes. Manual steps, uninstall and removing an old `dc` stay `[y/N]`, because they delete or the user asked to confirm each.
+77. **The README says what was run and what was not.** Terminals hpt could not be tried in have their commands covered by tests only, and a failing way always falls through to one that works.
+
 ## Several folders (0.3.0)
 
 66. **A tab runs `hpt-helper tab FILE`.** The folder, arguments, `PATH`, shell and hint travel in a one-time file in the data folder (`jobs/`, mode 0600, deleted when read, swept after a day). Launchers therefore never see a path they could read as syntax: Windows Terminal splits on `;` even inside quotes ([terminal#13264](https://github.com/microsoft/terminal/issues/13264)). Only `PATH` (and Git Bash's `MSYSTEM`) is carried over, so no other environment variable, which may hold a secret, is written to disk.
