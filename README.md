@@ -15,7 +15,7 @@ dc --update            # update dc to the latest release
 dc ..                  # same as cd .. (also dc ../.., dc ~, dc -, dc /any/path)
 ```
 
-Want your own tool in there (`dc aider api`, `dc cursor api`, ...)? It is a one-line change to [`_.json`](_.json): see [Contributing](#contributing).
+Want your own tool in there (`dc aider api`, `dc cursor api`, ...)? One line in [`_.json`](_.json) makes it work; [Contributing](#contributing) lists everything a pull request needs.
 
 Folders only: dc never indexes or matches files. A small background watcher keeps the index current, so a folder you create now is findable about a quarter of a second later. There are no delays, animations or countdowns, and no telemetry: the only network access is downloading dc when you install it or run `dc --update`.
 
@@ -201,7 +201,7 @@ Contributions are welcome. The easiest and most useful one is teaching dc about 
 
 ### Add a command to `_.json`
 
-[`_.json`](_.json) at the top of the repository is the list of every built-in `dc COMMAND TARGET`. It is compiled into `dc-helper`, and the bash, zsh and PowerShell functions, Tab completion and error messages all read it from there. **Adding a tool means editing this file only: no Go or shell code.**
+[`_.json`](_.json) at the top of the repository is the list of every built-in `dc COMMAND TARGET`. It is compiled into `dc-helper`, and the bash, zsh and PowerShell functions, Tab completion and error messages all read it from there. One line in this file is enough to make a new tool work, with no Go or shell code. A pull request also adds a row to the [Commands](#commands) table, and some names need a test updated (step 5).
 
 Each entry has three fields, all required:
 
@@ -232,7 +232,7 @@ There are no quotes, variables, pipes, `&&` or paths: `run` is split on spaces a
    git checkout -b add-aider
    ```
 
-2. Add one line to `_.json`. Mind the comma after the entry above it; JSON allows none after the last one.
+2. Add one line to `_.json`, **after the last entry** (the shell tests expect the existing order). Mind the comma after the entry above it; JSON allows none after the last one.
 
    ```json
      { "name": "agy",      "run": "agy",      "about": "Antigravity CLI, an AI coding agent, started inside the folder" },
@@ -268,7 +268,40 @@ There are no quotes, variables, pipes, `&&` or paths: `run` is split on spaces a
    dc aider .
    ```
 
-5. Add the tool to the table under [Commands](#commands), commit, push, and open a pull request. Say which operating systems you tried it on and link the tool's home page.
+   `dc aider .` fails with an error if the tool itself is not installed.
+
+5. Run all the tests, as CI does:
+
+   ```sh
+   go vet ./...
+   go test ./...
+   bash test/shell/test_dc.sh bash
+   zsh test/shell/test_dc.sh zsh      # if you have zsh
+   ```
+
+   ```powershell
+   Invoke-Pester test/shell/dc.Tests.ps1   # needs Pester 5.5 or newer
+   ```
+
+   `aider` needs no test changes to pass the Go and bash tests. Some other additions do, because `test/shell/test_dc.sh` expects exact Tab completion results:
+
+   | Your change | Failing check | What to do |
+   |---|---|---|
+   | a name starting with `co` | `bash Tab completion offers commands and folders` | add the name to the expected list |
+   | a name starting with `al` | `bash Tab completion offers matching folder names` | add the name to the expected result |
+   | an entry placed before an existing one | `unknown command lists known commands` | move it to the end |
+
+6. Optional: to have the tests cover your tool by name, add it to:
+
+   - the list of required built-ins in `internal/config/commands_test.go`
+   - the stub tools and the "starts it inside the target" loop in `test/shell/test_dc.sh`
+   - the same two places in `test/shell/dc.Tests.ps1`
+
+7. Add a row for the tool to the table under [Commands](#commands), linking its home page.
+
+8. Commit, push, and open a pull request. Say which operating systems you tried it on.
+
+Installed copies of dc get the new command only after a release that includes it, followed by `dc --update`.
 
 #### What gets accepted
 
