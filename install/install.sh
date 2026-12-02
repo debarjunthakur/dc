@@ -62,6 +62,15 @@ ask() {
   case $answer in y|Y|yes|YES|Yes) return 0 ;; *) return 1 ;; esac
 }
 
+# ask_yes PROMPT: like ask, but Enter means yes. End of input is not Enter.
+ask_yes() {
+  [ "$ASSUME_YES" -eq 1 ] && return 0
+  have_tty || fail "no terminal to ask on; re-run with --yes to proceed without questions"
+  printf '%s' "$1" >/dev/tty
+  read -r answer </dev/tty || return 1
+  case $answer in ''|y|Y|yes|YES|Yes) return 0 ;; *) return 1 ;; esac
+}
+
 choose_mode() {
   [ -n "$MODE" ] && return
   if [ "$ASSUME_YES" -eq 1 ]; then MODE=auto; return; fi
@@ -327,7 +336,7 @@ do_install() {
     say "  Undo everything later: re-run this installer with --uninstall"
     TMP=/tmp/hpt-install; PHASE=plan; steps
     say ""
-    ask "Go ahead? [y/N] " || { say "Nothing was changed."; exit 0; }
+    ask_yes "Go ahead? [Y/n] " || { say "Nothing was changed."; exit 0; }
     if [ -n "$OLD" ] && ask "Remove it (service, profile lines, program) and copy its settings to hpt? [y/N] "; then MIGRATE=1; fi
   else
     say "Manual mode: each step below is shown first and runs only if you say yes."

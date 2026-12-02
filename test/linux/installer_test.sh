@@ -44,6 +44,15 @@ case $out in *"Remove all of this?"*) ok "confirms before deleting" ;; *) bad "n
 [ ! -e "$HOME/.config/hpt/hpt.sh" ] && [ ! -e "$HOME/.config/hpt/index.hpt" ] && ok "shell file and cache removed" || bad "files left in ~/.config/hpt: $(ls "$HOME/.config/hpt")"
 [ ! -e "$HOME/.config/systemd/user/hpt-watcher.service" ] && ok "no service unit left" || bad "service unit left"
 
+echo "== installer: Enter means yes =="
+newhome
+out=$(install_pty "" a '')
+case $out in *"Go ahead? [Y/n]"*) ok "the question shows yes as the default" ;; *) bad "prompt" "$out" ;; esac
+[ -x "$HOME/.local/bin/hpt-helper" ] && ok "Enter installs" || bad "Enter did not install" "$out"
+out=$($PTY sh "cat $ROOT/install/install.sh | sh -s -- --uninstall" '')
+case $out in *"Remove all of this? [y/N]"*) ok "uninstall still defaults to no" ;; *) bad "uninstall prompt" "$out" ;; esac
+[ -x "$HOME/.local/bin/hpt-helper" ] && ok "Enter does not uninstall" || bad "Enter uninstalled"
+
 echo "== installer: every shell found =="
 newhome
 # a stand-in pwsh, so the PowerShell profile is set up too (fish and zsh are really installed)

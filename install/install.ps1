@@ -39,6 +39,14 @@ function Ask([string]$Prompt) {
     return $answer -match '^(y|yes)$'
 }
 
+# Confirm-Plan is like Ask, but Enter means yes.
+function Confirm-Plan([string]$Prompt) {
+    if ($Yes) { return $true }
+    if (-not (Test-HasConsole)) { Fail 'no terminal to ask on; re-run with -Yes to proceed without questions' }
+    $answer = Read-Host $Prompt.TrimEnd()
+    return ($null -ne $answer) -and ($answer.Trim() -match '^(y|yes)?$')
+}
+
 function Select-Mode {
     if ($HptState.Mode) { return }
     if ($Yes) { $HptState.Mode = 'auto'; return }
@@ -322,7 +330,7 @@ function Install-Hpt {
         Say '  Undo everything later: re-run this installer with -Uninstall'
         foreach ($s in $($HptState.Steps)) { Say "  - $($s.What)"; Say "      > $($s.Show)" }
         Say ''
-        if (-not (Ask 'Go ahead? [y/N] ')) { Say 'Nothing was changed.'; return }
+        if (-not (Confirm-Plan 'Go ahead? [Y/n] ')) { Say 'Nothing was changed.'; return }
         if ($old.Count -gt 0 -and (Ask 'Remove it (task, profile lines, programs) and copy its settings to hpt? [y/N] ')) {
             $HptState.Migrate = $true
             $HptState.Steps = @()
