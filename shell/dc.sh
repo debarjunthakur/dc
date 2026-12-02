@@ -154,7 +154,8 @@ dc() {
     cd) builtin cd -- "$dir" ;;
     nocd) ;;
     *)
-      if [ -t 0 ]; then
+      # no point asking about the folder we are already in
+      if [ -t 0 ] && [ "$(builtin cd -- "$dir" && pwd -P)" != "$(pwd -P)" ]; then
         printf 'Do you want that location opened in this shell session as well? [y/N] ' >&2
         IFS= read -r answer
         case $answer in y|Y|yes|YES|Yes) builtin cd -- "$dir" ;; esac
