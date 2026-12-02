@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/debarjunthakur/dc/internal/config"
 	"github.com/debarjunthakur/dc/internal/ipc"
@@ -28,7 +29,7 @@ func cmdInit(args []string) error {
 
 func cmdService(args []string) error {
 	if len(args) != 1 {
-		return fmt.Errorf("usage: dc-helper service install|remove|restart|status")
+		return fmt.Errorf("usage: dc-helper service install|remove|restart|stop|status")
 	}
 	switch args[0] {
 	case "install":
@@ -44,6 +45,8 @@ func cmdService(args []string) error {
 		return service.Remove()
 	case "restart":
 		return service.Restart()
+	case "stop": // stops a running watcher without touching the service definition
+		return stopWatcher()
 	case "status":
 		fmt.Printf("service installed: %t\nwatcher answering: %t\n", service.Installed(), ipc.Running())
 	default:
@@ -65,6 +68,17 @@ func watcherExe() (string, error) {
 		}
 	}
 	return filepath.EvalSymlinks(exe)
+}
+
+func stopWatcher() error {
+	if !ipc.Running() {
+		return nil
+	}
+	ipc.Request("stop", "")
+	for i := 0; i < 50 && ipc.Running(); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	return nil
 }
 
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
@@ -94,7 +108,7 @@ func cmdUninstall(args []string) error {
 		fmt.Println("Nothing changed.")
 		return nil
 	}
-	ipc.Request("stop", "")
+	stopWatcher()
 	if err := service.Remove(); err != nil {
 		return err
 	}

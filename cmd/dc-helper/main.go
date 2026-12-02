@@ -26,7 +26,7 @@ Usage:
   dc-helper status                    show watcher and index state
   dc-helper paths                     print the data and settings folders
   dc-helper init bash|zsh|powershell  print the shell integration script
-  dc-helper service install|remove|restart|status
+  dc-helper service install|remove|restart|stop|status
                                       manage the background watcher service
   dc-helper --uninstall [--yes]       remove the service, cache and shell files
   dc-helper --version | --help

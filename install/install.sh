@@ -3,7 +3,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh | sh
 #   ... | sh -s -- --manual      show and confirm each step, create no background service
 #   ... | sh -s -- --uninstall   remove everything dc installed
-# Options: --auto, --manual, --uninstall, --yes (skip questions, for scripts), --help
+# Options: --auto, --manual, --no-service (auto, but no background watcher), --uninstall, --yes (skip questions, for scripts), --help
 # Environment: DC_BASE_URL (where releases live), DC_VERSION, DC_INSTALL_DIR, DC_ROOTS (colon separated)
 # Needs no admin rights. Questions are read from the terminal, so piping into sh works.
 set -eu
@@ -18,6 +18,7 @@ MARK_END='# <<< dc <<<'
 
 MODE=""      # auto | manual | uninstall
 ASSUME_YES=0
+NO_SERVICE=0
 
 say()  { printf '%s\n' "$*"; }
 fail() { printf 'dc installer: %s\n' "$*" >&2; exit 1; }
@@ -28,7 +29,7 @@ dc installer for macOS and Linux
   curl -fsSL https://raw.githubusercontent.com/debarjunthakur/dc/main/install/install.sh | sh
   ... | sh -s -- --manual      show and confirm each step, create no background service
   ... | sh -s -- --uninstall   remove everything dc installed
-Options: --auto, --manual, --uninstall, --yes (skip questions, for scripts), --help
+Options: --auto, --manual, --no-service (auto, but no background watcher), --uninstall, --yes (skip questions, for scripts), --help
 Environment: DC_BASE_URL, DC_VERSION, DC_INSTALL_DIR, DC_ROOTS (colon separated)
 EOF
 }
@@ -39,6 +40,7 @@ for arg in "$@"; do
     --manual) MODE=manual ;;
     --uninstall) MODE=uninstall ;;
     --yes|-y) ASSUME_YES=1 ;;
+    --no-service) NO_SERVICE=1 ;;
     -h|--help) usage; exit 0 ;;
     *) fail "unknown option $arg (try --help)" ;;
   esac
@@ -163,7 +165,7 @@ steps() {
     step "Save the folders to index (DC_ROOTS) to $SETTINGS_DIR/roots" "mkdir -p \"$SETTINGS_DIR\" && printf '%s\\n' \"\$DC_ROOTS\" | tr ':' '\\n' > \"$SETTINGS_DIR/roots\""
   fi
   step "Build the first folder index" "\"$BIN_DIR/dc-helper\" scan"
-  if [ "$MODE" = auto ]; then
+  if [ "$MODE" = auto ] && [ "$NO_SERVICE" -eq 0 ]; then
     step "Start the background watcher so new folders appear on their own" "\"$BIN_DIR/dc-helper\" service install || say '  (could not create the service; run dc-helper scan to refresh the index by hand)'"
   fi
 }

@@ -31,7 +31,10 @@ func Install(exe string) error {
 	if err := run("systemctl", "--user", "daemon-reload"); err != nil {
 		return err
 	}
-	return run("systemctl", "--user", "enable", "--now", Name+".service")
+	if err := run("systemctl", "--user", "enable", "--now", Name+".service"); err != nil {
+		return err
+	}
+	return run("systemctl", "--user", "restart", Name+".service") // pick up a replaced binary
 }
 
 // Remove stops and disables the service and deletes the unit.
