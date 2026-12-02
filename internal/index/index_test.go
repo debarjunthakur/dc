@@ -8,7 +8,9 @@ import (
 	"testing"
 )
 
-func p(parts ...string) string { return filepath.Join(append([]string{string(os.PathSeparator) + "r"}, parts...)...) }
+func p(parts ...string) string {
+	return filepath.Join(append([]string{string(os.PathSeparator) + "r"}, parts...)...)
+}
 
 func fixture() *Index {
 	return New([]string{p()}, []string{
