@@ -22,21 +22,22 @@ _dc_is_path() {
 # Built-in commands and their arguments: code opens ".", nano and vi start in the folder.
 # Extra commands come from the commands file: "name" (runs "name .") or "name=args" (args may be empty).
 _dc_command_args() {
-  case $1 in
-    code) printf '.'; return 0 ;;
-    nano|vi) return 0 ;;
-  esac
   local line file
   file=$(_dc_settings_dir)/commands
-  [ -r "$file" ] || return 1
-  while IFS= read -r line || [ -n "$line" ]; do
-    case $line in ''|'#'*) continue ;; esac
-    case $line in
-      "$1") printf '.'; return 0 ;;
-      "$1="*) printf '%s' "${line#*=}"; return 0 ;;
-    esac
-  done < "$file"
-  return 1
+  if [ -r "$file" ]; then # the commands file wins over the built-ins
+    while IFS= read -r line || [ -n "$line" ]; do
+      case $line in ''|'#'*) continue ;; esac
+      case $line in
+        "$1") printf '.'; return 0 ;;
+        "$1="*) printf '%s' "${line#*=}"; return 0 ;;
+      esac
+    done < "$file"
+  fi
+  case $1 in
+    code) printf '.' ;;
+    nano|vi) ;;
+    *) return 1 ;;
+  esac
 }
 
 _dc_known_commands() {
