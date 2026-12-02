@@ -7,7 +7,8 @@
 #          -Update (replace an installed hpt with the latest release; what hpt --update runs),
 #          -Uninstall, -Yes (no questions, for scripts)
 # Environment: HPT_BASE_URL, HPT_VERSION, HPT_INSTALL_DIR, HPT_ROOTS (semicolon separated).
-# Testing hooks: HPT_PROFILES (semicolon separated profile files to edit), HPT_SKIP_PATH=1 (leave the user PATH alone).
+# Testing hooks: HPT_PROFILES (semicolon separated profile files to edit), HPT_SKIP_PATH=1 (leave the user PATH alone),
+# HPT_BASH_HOME (where Git Bash's start-up files are, instead of your home folder).
 param([switch]$Auto, [switch]$Manual, [switch]$Uninstall, [switch]$Yes, [switch]$NoService, [switch]$Update)
 
 # Everything runs inside this block so nothing leaks into your session when piped to iex.
@@ -92,11 +93,58 @@ function Get-ProfileFiles {
 
 $Utf8Bom = New-Object System.Text.UTF8Encoding($true)
 
-function Remove-ProfileBlock([string]$File, [string]$Begin = $MarkBegin, [string]$End = $MarkEnd) {
+function Remove-ProfileBlock([string]$File, [string]$Begin = $MarkBegin, [string]$End = $MarkEnd, $Encoding = $Utf8Bom) {
     if (-not (Test-Path -LiteralPath $File)) { return }
     $text = [IO.File]::ReadAllText($File)
     $clean = [regex]::Replace($text, '(?s)' + [regex]::Escape($Begin) + '.*?' + [regex]::Escape($End) + '\r?\n?', '')
-    if ($clean -ne $text) { [IO.File]::WriteAllText($File, $clean, $Utf8Bom) }
+    if ($clean -ne $text) { [IO.File]::WriteAllText($File, $clean, $Encoding) }
+}
+
+# --- Git Bash -------------------------------------------------------------------
+
+$BashHome = if ($env:HPT_BASH_HOME) { $env:HPT_BASH_HOME } else { $HOME }
+$Utf8Plain = New-Object System.Text.UTF8Encoding($false) # bash trips over a byte-order mark
+
+function Test-GitBash {
+    $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $places = @(if ($git) { Split-Path $git.Source }) + @("$env:ProgramFiles\Git", "$env:LOCALAPPDATA\Programs\Git")
+    foreach ($place in $places) {
+        for ($d = $place; $d; $d = Split-Path $d) {
+            if (Test-Path -LiteralPath (Join-Path $d 'git-bash.exe')) { return $true }
+        }
+    }
+    return $false
+}
+
+# .bashrc, and .bash_profile when you have one (Git Bash starts as a login shell)
+function Get-BashFiles {
+    Join-Path $BashHome '.bashrc'
+    $login = Join-Path $BashHome '.bash_profile'
+    if (Test-Path -LiteralPath $login) { $login }
+}
+
+function Add-BashBlock([string]$File, [string]$DataDir) {
+    Remove-ProfileBlock $File $MarkBegin $MarkEnd $Utf8Plain
+    $text = if (Test-Path -LiteralPath $File) { [IO.File]::ReadAllText($File) } else { '' }
+    if ($text -and -not $text.EndsWith("`n")) { $text += "`n" }
+    $bin = $InstallDir.Replace("'", "'\''")
+    $script = (Join-Path $DataDir 'hpt.sh').Replace('\', '/').Replace("'", "'\''")
+    $block = "$MarkBegin`ncase `":`$PATH:`" in *`":`$(cygpath -u '$bin'):`"*) ;; *) PATH=`"`$PATH:`$(cygpath -u '$bin')`" ;; esac`n[ -f '$script' ] && . '$script'`n$MarkEnd`n"
+    [IO.File]::WriteAllText($File, $text + $block, $Utf8Plain)
+}
+
+function Write-BashScript([string]$Helper, [string]$DataDir) {
+    New-Item -ItemType Directory -Force $DataDir | Out-Null
+    [IO.File]::WriteAllText((Join-Path $DataDir 'hpt.sh'), (((& $Helper init bash) -join "`n") + "`n"), $Utf8Plain)
+}
+
+function Get-DataDir([string]$Helper) { return ((& $Helper paths) | Where-Object { $_ -like 'data *' } | Select-Object -First 1).Substring(5) }
+
+function Get-ShellsFound {
+    $found = @('PowerShell')
+    if (Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue) { $found = @('PowerShell 5.1', 'PowerShell 7') }
+    if (Test-GitBash) { $found += 'Git Bash' }
+    return ($found -join ', ')
 }
 
 function Add-ProfileBlock([string]$File, [string]$HptScript) {
@@ -207,6 +255,17 @@ function Build-Steps {
             Add-ProfileBlock $file (Join-Path $data 'hpt.ps1')
         } $p
     }
+    if (Test-GitBash) {
+        Add-Step "Write the hpt function for Git Bash to <data dir>\hpt.sh" "& '$($HptState.helper)' init bash > <data dir>\hpt.sh" {
+            Write-BashScript $HptState.helper (Get-DataDir $HptState.helper)
+        }
+        foreach ($b in Get-BashFiles) {
+            Add-Step "Add the hpt block to $b (Git Bash), once" "append a marked block to '$b' that loads hpt.sh" {
+                param($file)
+                Add-BashBlock $file (Get-DataDir $HptState.helper)
+            } $b
+        }
+    }
     if ($env:HPT_ROOTS) {
         Add-Step "Save the folders to index (HPT_ROOTS) to ~\.hpt\roots" "Set-Content ~\.hpt\roots" {
             $settings = ((& ($HptState.helper) paths) | Where-Object { $_ -like 'settings *' } | Select-Object -First 1).Substring(9)
@@ -257,6 +316,7 @@ function Install-Hpt {
     if ($HptState.Mode -eq 'auto') {
         $roots = if ($env:HPT_ROOTS) { $env:HPT_ROOTS } else { "$HOME (your home folder; change it in ~\.hpt\roots)" }
         Say 'hpt will do the following (no admin rights needed):'
+        Say "  Shells found: $(Get-ShellsFound)"
         Say "  Folders indexed: $roots"
         Say $(if ($NoService) { '  Background watcher: none (-NoService)' } else { "  Background watcher: Task Scheduler task 'hpt-watcher' (runs at logon, current user)" })
         Say '  Undo everything later: re-run this installer with -Uninstall'
@@ -314,6 +374,7 @@ function Update-HptInstall {
             $data = ((& $helper paths) | Where-Object { $_ -like 'data *' } | Select-Object -First 1).Substring(5)
             New-Item -ItemType Directory -Force $data | Out-Null
             & $helper init powershell | Set-Content -LiteralPath (Join-Path $data 'hpt.ps1') -Encoding UTF8
+            if (Test-Path -LiteralPath (Join-Path $data 'hpt.sh')) { Write-BashScript $helper $data }
         } finally {
             if ($serviced) {
                 & $helper service install | Out-Host
@@ -331,14 +392,16 @@ function Uninstall-Hpt {
     Say 'This will remove:'
     Say "  - the background task 'hpt-watcher' and the index cache, via hpt-helper --uninstall"
     foreach ($p in Get-ProfileFiles) { if ((Test-Path -LiteralPath $p) -and ((Get-Content -LiteralPath $p -Raw) -like "*$MarkBegin*")) { Say "  - the hpt lines in $p" } }
-    Say "  - hpt-helper.exe, hpt-watcher.exe and hpt.ps1 in $InstallDir"
+    foreach ($b in Get-BashFiles) { if ((Test-Path -LiteralPath $b) -and [IO.File]::ReadAllText($b).Contains($MarkBegin)) { Say "  - the hpt lines in $b (Git Bash)" } }
+    Say "  - hpt-helper.exe, hpt-watcher.exe and the shell functions in $InstallDir"
     Say "  - $InstallDir from your user PATH"
     Say 'Your roots/exclude/commands/defaults files in ~\.hpt stay where they are.'
     if (-not (Ask 'Remove all of this? [y/N] ')) { Say 'Nothing was changed.'; return }
     if (Test-Path -LiteralPath $helper) { & $helper --uninstall --yes }
     foreach ($p in Get-ProfileFiles) { Remove-ProfileBlock $p }
+    foreach ($b in Get-BashFiles) { Remove-ProfileBlock $b $MarkBegin $MarkEnd $Utf8Plain }
     Update-UserPath $InstallDir $false
-    foreach ($f in 'hpt-helper.exe', 'hpt-watcher.exe', 'hpt.ps1') { Remove-Item -LiteralPath (Join-Path $InstallDir $f) -Force -ErrorAction SilentlyContinue }
+    foreach ($f in 'hpt-helper.exe', 'hpt-watcher.exe', 'hpt.ps1', 'hpt.sh') { Remove-Item -LiteralPath (Join-Path $InstallDir $f) -Force -ErrorAction SilentlyContinue }
     if ((Test-Path -LiteralPath $InstallDir) -and -not (Get-ChildItem -LiteralPath $InstallDir -Force)) { Remove-Item -LiteralPath $InstallDir -Force }
     Say 'hpt is removed. Open a new PowerShell window to drop the hpt function from running sessions.'
 }

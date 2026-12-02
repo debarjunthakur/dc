@@ -28,7 +28,8 @@ Usage:
   hpt-helper watch                     keep the index current (run by the service)
   hpt-helper status                    show watcher and index state
   hpt-helper paths                     print the data and settings folders
-  hpt-helper init bash|zsh|powershell  print the shell integration script
+  hpt-helper init bash|zsh|fish|powershell
+                                      print the shell integration script
   hpt-helper service install|remove|restart|stop|status
                                       manage the background watcher service
   hpt-helper --uninstall [--yes]       remove the service, cache and shell files

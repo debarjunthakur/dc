@@ -31,7 +31,17 @@ function Update-Hpt {
     try {
         $env:HPT_INSTALL_DIR = Split-Path -Parent $helper.Source
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
-        $installer = Invoke-RestMethod -UseBasicParsing 'https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/install.ps1'
+        $base = 'https://raw.githubusercontent.com/debarjunthakur/hpt/main/install'
+        if ($env:OS -ne 'Windows_NT') { # PowerShell on macOS or Linux: the sh installer owns the program
+            $script = [IO.Path]::GetTempFileName()
+            try {
+                Invoke-RestMethod -UseBasicParsing "$base/install.sh" -OutFile $script
+                & sh $script --update
+                if ($LASTEXITCODE -ne 0) { Write-Error 'hpt: update failed' }
+            } finally { Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue }
+            return
+        }
+        $installer = Invoke-RestMethod -UseBasicParsing "$base/install.ps1"
         & ([scriptblock]::Create($installer)) -Update
     } catch { Write-Error "hpt: update failed: $_" }
     finally { $env:HPT_INSTALL_DIR = $previous }
@@ -108,7 +118,7 @@ Register-ArgumentCompleter -CommandName hpt -ScriptBlock {
     $words = @($commandAst.CommandElements | ForEach-Object { $_.ToString() })
     $index = $words.Count - 1
     if ($wordToComplete -eq '') { $index = $words.Count }
-    if ($index -gt 2) { return }
+
     $makeResult = { param($text, $tip) [System.Management.Automation.CompletionResult]::new($text, $text, 'ParameterValue', $tip) }
 
     $wantsDirs = (Test-HptPathLike $wordToComplete) -or ($index -eq 2 -and $words[1] -eq 'cd')
@@ -202,6 +212,7 @@ public class HptPredictor : ICommandPredictor
 
 function Register-HptPredictor {
     if ($PSVersionTable.PSVersion -lt [version]'7.2') { return }
+    if ($env:OS -ne 'Windows_NT') { return } # it talks to the watcher over a Windows named pipe
     if (-not (Get-Module PSReadLine)) { return }
     $address = (& (Get-HptHelper) address 2>$null)
     if (-not $address) { return }

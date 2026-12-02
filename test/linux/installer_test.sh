@@ -44,6 +44,30 @@ case $out in *"Remove all of this?"*) ok "confirms before deleting" ;; *) bad "n
 [ ! -e "$HOME/.config/hpt/hpt.sh" ] && [ ! -e "$HOME/.config/hpt/index.hpt" ] && ok "shell file and cache removed" || bad "files left in ~/.config/hpt: $(ls "$HOME/.config/hpt")"
 [ ! -e "$HOME/.config/systemd/user/hpt-watcher.service" ] && ok "no service unit left" || bad "service unit left"
 
+echo "== installer: every shell found =="
+newhome
+# a stand-in pwsh, so the PowerShell profile is set up too (fish and zsh are really installed)
+STUBS=$(mktemp -d); printf '#!/bin/sh\nexit 0\n' > "$STUBS/pwsh"; chmod +x "$STUBS/pwsh"
+OLDPATH=$PATH; export PATH="$STUBS:$PATH"
+FISHCONF=$HOME/.config/fish/conf.d/hpt.fish
+PSPROFILE=$HOME/.config/powershell/profile.ps1
+out=$(install_pty "" a y)
+case $out in *"Shells found: bash zsh fish PowerShell"*) ok "says which shells it found" ;; *) bad "shells not listed" "$out" ;; esac
+case $out in *".bashrc"*".zshrc"*"conf.d/hpt.fish"*"powershell/profile.ps1"*) ok "lists what changes in each shell" ;; *) bad "changes not listed" "$out" ;; esac
+[ -f "$FISHCONF" ] && [ -f "$HOME/.config/hpt/hpt.fish" ] && ok "fish set up" || bad "fish missing" "$out"
+fish -c 'type -q hpt; and type -q hpt-helper' && ok "a new fish has hpt and hpt-helper" || bad "fish cannot see hpt"
+zsh -ic 'whence hpt >/dev/null' 2>/dev/null && ok "a new zsh has hpt" || bad "zsh cannot see hpt"
+grep -q '>>> hpt >>>' "$PSPROFILE" && grep -q 'hpt.ps1' "$PSPROFILE" && [ -f "$HOME/.config/hpt/hpt.ps1" ] && ok "PowerShell profile set up" || bad "pwsh profile" "$(cat "$PSPROFILE" 2>&1)"
+install_pty "" a y >/dev/null
+[ "$(grep -c '>>> hpt' "$PSPROFILE")" = 1 ] && ok "re-run keeps one PowerShell block" || bad "duplicated pwsh block"
+for f in hpt.sh hpt.fish hpt.ps1; do echo stale > "$HOME/.config/hpt/$f"; done
+age "$HOME/.local/bin/hpt-helper"
+sh "$ROOT/install/install.sh" --update </dev/null >/dev/null 2>&1
+grep -q '^hpt()' "$HOME/.config/hpt/hpt.sh" && grep -q '^function hpt ' "$HOME/.config/hpt/hpt.fish" && grep -q '^function hpt {' "$HOME/.config/hpt/hpt.ps1" && ok "update rewrites every shell's function" || bad "update left a function stale"
+$PTY sh "cat $ROOT/install/install.sh | sh -s -- --uninstall" y >/dev/null
+[ ! -e "$FISHCONF" ] && [ ! -e "$HOME/.config/hpt/hpt.fish" ] && [ ! -e "$HOME/.config/hpt/hpt.ps1" ] && ! grep -q '>>> hpt' "$PSPROFILE" && ok "uninstall cleans every shell" || bad "left behind" "$(ls -R "$HOME/.config")"
+export PATH=$OLDPATH
+
 echo "== installer: declining changes nothing =="
 newhome
 install_pty "" a n >/dev/null
@@ -53,13 +77,13 @@ ok "declining uninstall is accepted"
 
 echo "== installer: manual mode =="
 newhome
-out=$(install_pty "--manual" y y y y y y y y y y y y)
+out=$(install_pty "--manual" y y y y y y y y y y y y y y y y)
 case $out in *'$ mkdir -p'*"Run this step?"*) ok "shows each command and asks" ;; *) bad "manual steps not shown" "$out" ;; esac
 case $out in *"hpt-helper scan"*) ok "tells the user to run hpt-helper scan" ;; *) bad "no scan reminder" ;; esac
 [ ! -e "$HOME/.config/systemd/user/hpt-watcher.service" ] && ! $HOME/.local/bin/hpt-helper service status | grep -q 'installed: true' && ok "no service created" || bad "manual mode created a service"
 [ "$(blocks)" = 1 ] && ok "profile integrated" || bad "profile block count $(blocks)"
 newhome
-out=$(install_pty "--manual" n n n n n n n n n n n n)
+out=$(install_pty "--manual" n n n n n n n n n n n n n n n n)
 [ ! -e "$HOME/.local/bin/hpt-helper" ] && ok "skipping every step installs nothing" || bad "installed despite skips"
 
 echo "== installer: update =="

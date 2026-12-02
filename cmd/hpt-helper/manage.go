@@ -17,7 +17,7 @@ import (
 
 func cmdInit(args []string) error {
 	if len(args) != 1 {
-		return fmt.Errorf("usage: hpt-helper init bash|zsh|powershell")
+		return fmt.Errorf("usage: hpt-helper init bash|zsh|fish|powershell")
 	}
 	script, err := shell.Script(args[0])
 	if err != nil {
@@ -89,7 +89,7 @@ func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 // ownedFiles are the files hpt created in its data dir; settings files are never touched.
 func ownedFiles() []string {
 	var out []string
-	for _, n := range []string{"index.hpt", "index.hpt.tmp", "recent", "watcher.log", "hpt.sock", "hpt.sh", "hpt.ps1"} {
+	for _, n := range []string{"index.hpt", "index.hpt.tmp", "recent", "watcher.log", "hpt.sock", "hpt.sh", "hpt.fish", "hpt.ps1"} {
 		if p := filepath.Join(config.DataDir(), n); fileExists(p) {
 			out = append(out, p)
 		}

@@ -86,6 +86,8 @@ detect_platform() {
   esac
   ASSET=hpt-helper_${OS}_${ARCH}
   if [ "$OS" = darwin ]; then DATA_DIR=$HOME/Library/Application\ Support/hpt; else DATA_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/hpt; fi
+  FISH_CONF=${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/hpt.fish
+  PS_PROFILE=${XDG_CONFIG_HOME:-$HOME/.config}/powershell/profile.ps1
 }
 
 fetch() { # fetch URL DEST
@@ -132,6 +134,43 @@ add_block() { # add_block FILE
     printf '[ -f "%s/hpt.sh" ] && . "%s/hpt.sh"\n' "$DATA_DIR" "$DATA_DIR"
     printf '%s\n' "$MARK_END"
   } >> "$1"
+}
+
+# fish and PowerShell: fish reads every file in conf.d, so ours is a file of its own.
+has_fish() { command -v fish >/dev/null 2>&1; }
+has_pwsh() { command -v pwsh >/dev/null 2>&1; }
+
+shells_found() {
+  found=""
+  command -v bash >/dev/null 2>&1 && found="$found bash"
+  { command -v zsh >/dev/null 2>&1 || [ "$OS" = darwin ]; } && found="$found zsh"
+  has_fish && found="$found fish"
+  has_pwsh && found="$found PowerShell"
+  printf '%s' "${found# }"
+}
+
+write_fish_conf() {
+  mkdir -p "$(dirname "$FISH_CONF")" || return 1
+  q_bin=$(printf '%s' "$BIN_DIR" | sed "s/['\\\\]/\\\\&/g")
+  q_data=$(printf '%s' "$DATA_DIR" | sed "s/['\\\\]/\\\\&/g")
+  {
+    printf '# written by the hpt installer; its --uninstall removes this file\n'
+    printf "contains -- '%s' \$PATH; or set -gx PATH '%s' \$PATH\n" "$q_bin" "$q_bin"
+    printf "test -f '%s/hpt.fish'; and source '%s/hpt.fish'\n" "$q_data" "$q_data"
+  } > "$FISH_CONF"
+}
+
+add_ps_block() {
+  mkdir -p "$(dirname "$PS_PROFILE")" || return 1
+  remove_block "$PS_PROFILE"
+  q_bin=$(printf '%s' "$BIN_DIR" | sed "s/'/''/g")
+  q_data=$(printf '%s' "$DATA_DIR" | sed "s/'/''/g")
+  {
+    printf '%s\n' "$MARK_BEGIN"
+    printf "if (':' + \$env:PATH + ':' -notlike '*:%s:*') { \$env:PATH = '%s:' + \$env:PATH }\n" "$q_bin" "$q_bin"
+    printf "if (Test-Path -LiteralPath '%s/hpt.ps1') { . '%s/hpt.ps1' }\n" "$q_data" "$q_data"
+    printf '%s\n' "$MARK_END"
+  } >> "$PS_PROFILE"
 }
 
 profile_files() {
@@ -236,6 +275,14 @@ steps() {
   for f in $(profile_files); do
     step "Add the hpt block (PATH + shell function) to $f, once" "add_block \"$f\""
   done
+  if has_fish; then
+    step "Write the hpt fish function to $DATA_DIR/hpt.fish" "mkdir -p \"$DATA_DIR\" && \"$BIN_DIR/hpt-helper\" init fish > \"$DATA_DIR/hpt.fish\""
+    step "Load it in fish with a file of its own, $FISH_CONF" "write_fish_conf"
+  fi
+  if has_pwsh; then
+    step "Write the hpt PowerShell function to $DATA_DIR/hpt.ps1" "mkdir -p \"$DATA_DIR\" && \"$BIN_DIR/hpt-helper\" init powershell > \"$DATA_DIR/hpt.ps1\""
+    step "Add the hpt block to the PowerShell profile $PS_PROFILE, once" "add_ps_block"
+  fi
   if [ -n "${HPT_ROOTS:-}" ]; then
     step "Save the folders to index (HPT_ROOTS) to $SETTINGS_DIR/roots" "mkdir -p \"$SETTINGS_DIR\" && printf '%s\\n' \"\$HPT_ROOTS\" | tr ':' '\\n' > \"$SETTINGS_DIR/roots\""
   fi
@@ -274,6 +321,7 @@ do_install() {
   fi
   if [ "$MODE" = auto ]; then
     say "hpt will do the following (no admin rights needed):"
+    say "  Shells found: $(shells_found)"
     say "  Folders indexed: $(roots_text)"
     say "  Background watcher: $(service_text)"
     say "  Undo everything later: re-run this installer with --uninstall"
@@ -317,6 +365,8 @@ do_update() {
   verify_sum "$TMP/$ASSET" "$ASSET" "$TMP/checksums.txt"
   install -m 755 "$TMP/$ASSET" "$helper" || fail "could not replace $helper"
   mkdir -p "$DATA_DIR" && "$helper" init bash > "$DATA_DIR/hpt.sh" || fail "could not write $DATA_DIR/hpt.sh"
+  if [ -f "$DATA_DIR/hpt.fish" ]; then "$helper" init fish > "$DATA_DIR/hpt.fish" || fail "could not write $DATA_DIR/hpt.fish"; fi
+  if [ -f "$DATA_DIR/hpt.ps1" ]; then "$helper" init powershell > "$DATA_DIR/hpt.ps1" || fail "could not write $DATA_DIR/hpt.ps1"; fi
   if "$helper" service status | grep -q 'installed: true'; then
     "$helper" service install || say "  (could not restart the watcher; run: hpt-helper service restart)"
   fi
@@ -332,13 +382,16 @@ do_uninstall() {
   for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.profile"; do
     [ -f "$f" ] && grep -qF "$MARK_BEGIN" "$f" && say "  - the hpt lines in $f"
   done
+  [ -f "$PS_PROFILE" ] && grep -qF "$MARK_BEGIN" "$PS_PROFILE" && say "  - the hpt lines in $PS_PROFILE"
+  [ -e "$FISH_CONF" ] && say "  - $FISH_CONF"
   [ -e "$BIN_DIR/hpt-helper" ] && say "  - $BIN_DIR/hpt-helper"
-  say "  - $DATA_DIR/hpt.sh"
+  say "  - the shell functions in $DATA_DIR"
   say "Your roots/exclude/commands/defaults files stay where they are."
   ask "Remove all of this? [y/N] " || { say "Nothing was changed."; exit 0; }
   if [ -x "$BIN_DIR/hpt-helper" ]; then "$BIN_DIR/hpt-helper" --uninstall --yes || say "  (hpt-helper could not remove everything; see above)"; fi
   for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.profile"; do remove_block "$f"; done
-  rm -f "$BIN_DIR/hpt-helper" "$DATA_DIR/hpt.sh"
+  remove_block "$PS_PROFILE"
+  rm -f "$BIN_DIR/hpt-helper" "$DATA_DIR/hpt.sh" "$DATA_DIR/hpt.fish" "$DATA_DIR/hpt.ps1" "$FISH_CONF"
   rmdir "$DATA_DIR" 2>/dev/null || true
   say "hpt is removed. Open a new terminal to drop the hpt function from running shells."
 }

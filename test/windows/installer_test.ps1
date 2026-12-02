@@ -37,6 +37,9 @@ function New-Sandbox {
     New-Item -ItemType Directory -Path (Join-Path $s 'projects\alpha') -Force | Out-Null
     $env:HPT_PROFILES = (Join-Path $s 'p5\profile.ps1') + ';' + (Join-Path $s 'p7\profile.ps1')
     $env:HPT_SKIP_PATH = '1'
+    # Git Bash's start-up files: a sandbox, never your real ~/.bashrc
+    $env:HPT_BASH_HOME = Join-Path $s 'home'
+    New-Item -ItemType Directory $env:HPT_BASH_HOME | Out-Null
     # where an old dc install would be: always inside the sandbox, never your real one
     $env:DC_INSTALL_DIR = Join-Path $s 'olddc'
     $env:DC_CONFIG_DIR = Join-Path $s 'oldconfig'
@@ -72,6 +75,24 @@ $env:HPT_HELPER = "$($env:HPT_INSTALL_DIR)\hpt-helper.exe"
 $ps7 = & pwsh -NoProfile -Command ". '$($env:HPT_INSTALL_DIR)\hpt.ps1'; hpt alpha; (Get-Location).Path"
 Check ($ps7 -like '*projects\alpha') 'the installed function works in a fresh pwsh' $ps7
 
+Write-Host '== installer: Git Bash =='
+$gitBash = $null
+$git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+for ($d = if ($git) { Split-Path $git.Source }; $d; $d = Split-Path $d) {
+    if (Test-Path (Join-Path $d 'git-bash.exe')) { $gitBash = Join-Path $d 'bin\bash.exe'; break }
+}
+if ($gitBash) {
+    $rc = Join-Path $env:HPT_BASH_HOME '.bashrc'
+    Check ($out -match 'Shells found: .*Git Bash' -and $out -match [regex]::Escape($rc)) 'says it found Git Bash and what it changes' $out
+    Check (([regex]::Matches((Get-Content -Raw $rc), '>>> hpt >>>')).Count -eq 1) 'one block in .bashrc' (Get-Content -Raw $rc)
+    Check (Test-Path "$($env:HPT_INSTALL_DIR)\hpt.sh") 'hpt.sh written' ''
+    Check (-not (Get-Content -Raw $rc).Contains("`r")) '.bashrc block has Unix line endings' ''
+    $env:HPT_HELPER = "$($env:HPT_INSTALL_DIR)\hpt-helper.exe"
+    $got = & $gitBash --norc --noprofile -c ". '$($rc -replace '\\', '/')'; hpt alpha; pwd -W" | Select-Object -Last 1
+    Check ($got -like '*projects/alpha') 'the installed function works in Git Bash' $got
+    Remove-Item env:HPT_HELPER
+} else { Write-Host '  skipped: Git Bash not installed' }
+
 Write-Host '== installer: update =='
 $helper = "$($env:HPT_INSTALL_DIR)\hpt-helper.exe"
 $released = (Get-FileHash (Join-Path $rel 'hpt-helper_windows_amd64.exe')).Hash
@@ -79,17 +100,20 @@ $out = Installer @('-Update')
 Check ($out -match 'already up to date') '-Update with the latest release changes nothing' $out
 Add-Content -LiteralPath $helper -Value 'old' # stands in for an older release: still runs, different checksum
 Set-Content -LiteralPath "$($env:HPT_INSTALL_DIR)\hpt.ps1" -Value 'stale'
+if ($gitBash) { Set-Content -LiteralPath "$($env:HPT_INSTALL_DIR)\hpt.sh" -Value 'stale' }
 $out = Installer @('-Update')
 Check ($out -match 'Updated to') '-Update replaces an older version without questions' $out
 Check ((Get-FileHash $helper).Hash -eq $released) 'binary is the released one' $out
 Check ((Get-Content -Raw "$($env:HPT_INSTALL_DIR)\hpt.ps1") -match 'function hpt') 'shell function rewritten' ''
 Check ((Blocks $s) -eq 1) 'profile left alone' ''
+if ($gitBash) { Check ((Get-Content -Raw "$($env:HPT_INSTALL_DIR)\hpt.sh") -match '(?m)^hpt\(\)') 'Git Bash function rewritten' '' }
 Check (-not (Test-Task)) 'update adds no task' ''
 
 Write-Host '== installer: uninstall =='
 $out = Installer @('-Uninstall', '-Yes')
 Check (-not (Test-Path "$($env:HPT_INSTALL_DIR)\hpt-helper.exe")) 'binary removed' $out
 Check ((Blocks $s) -eq 0) 'profile lines removed' $out
+if ($gitBash) { Check (-not [IO.File]::ReadAllText((Join-Path $env:HPT_BASH_HOME '.bashrc')).Contains('>>> hpt')) 'Git Bash lines removed' $out }
 Check (-not (Test-Path $env:HPT_INSTALL_DIR)) 'install folder gone' (Get-ChildItem $env:HPT_INSTALL_DIR -ErrorAction SilentlyContinue | Out-String)
 Check (-not (Test-Task)) 'no scheduled task left' ''
 

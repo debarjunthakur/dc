@@ -146,6 +146,11 @@ check "hpt ignore NAME drops the folder and its contents" "" "$("$HPT_HELPER" qu
 check "hpt ignore with a path fails" "1" "$(in_shell 'hpt ignore a/b >/dev/null 2>&1; echo $?' | tail -1)"
 
 echo "== $SH: update =="
+if [ -n "$EXE" ]; then # Windows: the PowerShell installer does it; a function stands in for powershell.exe
+  out=$(in_shell 'powershell.exe() { echo "$HPT_INSTALL_DIR|$*"; }; hpt --update')
+  case $out in "$(cygpath -w "$(dirname "$HPT_HELPER")")|"*"/install/install.ps1"*"-Update") ok "hpt --update runs the PowerShell installer on hpt-helper's folder" ;; *) bad "update on Windows" "$out" ;; esac
+  check "hpt --update reports a failed PowerShell update" "failed" "$(in_shell 'powershell.exe() { return 1; }; hpt --update >/dev/null 2>&1 || echo failed' | tail -1)"
+else
 # a fake curl stands in for GitHub: the "installer" records how it was run
 cat > "$T/bin/curl" <<'EOF'
 #!/bin/sh
@@ -157,6 +162,7 @@ check "hpt --update runs the installer in update mode on hpt-helper's folder" "i
 printf '#!/bin/sh\nexit 22\n' > "$T/bin/curl"
 check "hpt --update fails when the download fails" "failed" "$(in_shell 'hpt --update >/dev/null 2>&1 || echo failed' | tail -1)"
 rm "$T/bin/curl"
+fi
 
 echo "== $SH: interactive (pty) =="
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import pty' 2>/dev/null; then
@@ -211,7 +217,8 @@ out=$(in_shell 'hpt_names() { _hpt_names "$1"; }; hpt_names al')
 check "name completion lists matching folders" "alpha" "$out"
 check "completion is case-insensitive and unique" "gamma" "$(in_shell '_hpt_names GAM')"
 
-if [ "$SH" = bash ]; then
+case $SH in *zsh) is_zsh=1 ;; *) is_zsh= ;; esac
+if [ -z "$is_zsh" ]; then
   out=$(in_shell 'COMP_WORDS=(hpt al); COMP_CWORD=1; _hpt_complete_bash; printf "%s
 " "${COMPREPLY[@]}"')
   check "bash Tab completion offers matching folder names" "alpha" "$out"

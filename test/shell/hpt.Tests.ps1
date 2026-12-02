@@ -7,7 +7,7 @@ Describe 'hpt.ps1' {
         $script:tmp = Join-Path ([IO.Path]::GetTempPath()) ("hpt-pester-" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $script:tmp | Out-Null
         $exe = if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'hpt-helper.exe' } else { 'hpt-helper' }
-        $env:GOARCH = 'amd64'
+        if ($env:OS -eq 'Windows_NT') { $env:GOARCH = 'amd64' } # the local Go may be 32-bit
         Push-Location $root
         try { & go build -o (Join-Path $script:tmp $exe) ./cmd/hpt-helper; if ($LASTEXITCODE) { throw 'go build failed' } } finally { Pop-Location }
 
@@ -201,7 +201,7 @@ Describe 'hpt.ps1' {
     }
 
     Describe 'update' {
-        It 'hpt --update runs the installer in update mode on the hpt-helper folder' {
+        It 'hpt --update runs the installer in update mode on the hpt-helper folder' -Skip:($env:OS -ne 'Windows_NT') {
             $env:HPT_TEST_OUT = Join-Path $script:tmp 'update.txt'
             Mock Invoke-RestMethod { 'param([switch]$Update) Set-Content $env:HPT_TEST_OUT "$Update|$env:HPT_INSTALL_DIR"' }
             try {
@@ -210,7 +210,7 @@ Describe 'hpt.ps1' {
                 $env:HPT_INSTALL_DIR | Should -BeNullOrEmpty
             } finally { Remove-Item env:HPT_TEST_OUT }
         }
-        It 'hpt --update reports a failed download' {
+        It 'hpt --update reports a failed download' -Skip:($env:OS -ne 'Windows_NT') {
             Mock Invoke-RestMethod { throw 'offline' }
             { Hpt-Strict --update } | Should -Throw '*update failed*offline*'
         }

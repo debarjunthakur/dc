@@ -97,6 +97,13 @@ Every choice I made without asking, with the reason. Measurements come from this
 53. **Tools are found the way your shell finds them.** In Git Bash the helper asks `sh` first and lets it `cd` and run the tool, so extension-less scripts (`vi`, personal wrappers) keep winning over a Windows program of the same name. In PowerShell a `.ps1` on PATH is the fallback. PowerShell functions and aliases are no longer usable as commands: a command must be a program or script on PATH, as the README says.
 54. **A tool that cannot be started** exits 127 and does not ask about changing folder.
 
+## fish and the other installer shells (0.3.0)
+
+72. **fish gets a file of its own in `conf.d`**, so installing and uninstalling never edit `config.fish`.
+73. **The installers set up every shell they find:** bash, zsh, fish and PowerShell on macOS and Linux (`~/.config/powershell/profile.ps1`); Windows PowerShell, PowerShell 7 and Git Bash on Windows. Git Bash files are written without a byte-order mark and with Unix line endings. fish and zsh inside MSYS2 are not detected: set them up with `hpt-helper init`.
+74. **In PowerShell on macOS or Linux** `hpt --update` runs the `sh` installer, and the inline predictor is Windows only (it speaks to the watcher over a named pipe).
+75. **bash 3.2 and `set -e`:** the wrapper calls the helper without `command`, which in that version ends the shell on failure even before `||`.
+
 ## Several folders (0.3.0)
 
 66. **A tab runs `hpt-helper tab FILE`.** The folder, arguments, `PATH`, shell and hint travel in a one-time file in the data folder (`jobs/`, mode 0600, deleted when read, swept after a day). Launchers therefore never see a path they could read as syntax: Windows Terminal splits on `;` even inside quotes ([terminal#13264](https://github.com/microsoft/terminal/issues/13264)). Only `PATH` (and Git Bash's `MSYSTEM`) is carried over, so no other environment variable, which may hold a secret, is written to disk.

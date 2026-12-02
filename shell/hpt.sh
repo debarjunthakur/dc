@@ -7,7 +7,8 @@
 #   hpt PATH            same as cd PATH (hpt .., hpt -, hpt ~/x; "hpt cd PATH" also works)
 # It is a shell function because only the shell itself can change its own directory.
 
-_hpt_helper() { command "${HPT_HELPER:-hpt-helper}" "$@"; }
+# not "command hpt-helper": under set -e, bash 3.2 exits on any failing "command ...", even before ||
+_hpt_helper() { "${HPT_HELPER:-hpt-helper}" "$@"; }
 
 # Path-like targets are literal paths: the shell's own cd handles them.
 _hpt_is_path() {
@@ -29,6 +30,12 @@ _hpt_known_commands() {
 _hpt_update() {
   local helper tmp rc url=https://raw.githubusercontent.com/debarjunthakur/hpt/main/install/install.sh
   helper=$(command -v "${HPT_HELPER:-hpt-helper}") || { echo "hpt: cannot find hpt-helper" >&2; return 1; }
+  case $(command uname -s) in
+    MINGW*|MSYS*|CYGWIN*) # on Windows the PowerShell installer owns the programs
+      HPT_INSTALL_DIR=$(command cygpath -w "$(command dirname "$helper")") \
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm ${url%sh}ps1))) -Update"
+      return ;;
+  esac
   tmp=$(mktemp) || return 1
   # download completely before running, so a broken connection never runs half a script
   if command -v curl >/dev/null 2>&1; then command curl -fsSL -o "$tmp" "$url"
@@ -90,7 +97,6 @@ if [ -n "${BASH_VERSION-}" ] && type complete >/dev/null 2>&1; then
   _hpt_complete_bash() {
     local cur=${COMP_WORDS[COMP_CWORD]} first=${COMP_WORDS[1]} line
     COMPREPLY=()
-    if [ "$COMP_CWORD" -gt 2 ]; then return; fi
     if _hpt_is_path "$cur" || { [ "$COMP_CWORD" -eq 2 ] && [ "$first" = cd ]; }; then
       while IFS= read -r line; do COMPREPLY+=("$line"); done < <(compgen -d -- "$cur")
       return
@@ -106,7 +112,7 @@ fi
 if [ -n "${ZSH_VERSION-}" ]; then
   _hpt_complete_zsh() {
     local -a names
-    if (( CURRENT > 3 )); then return; fi
+
     if [[ $words[CURRENT] == */* || $words[CURRENT] == .* || $words[CURRENT] == '~'* ]] || { (( CURRENT == 3 )) && [[ $words[2] == cd ]]; }; then
       _files -/
       return

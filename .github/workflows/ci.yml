@@ -38,11 +38,21 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Install zsh (Linux)
+      - name: Install zsh, fish and tmux (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y zsh
-      - run: bash test/shell/test_hpt.sh bash
+        run: sudo apt-get update && sudo apt-get install -y zsh fish tmux
+      - name: Install fish and tmux (macOS)
+        if: runner.os == 'macOS'
+        run: brew install fish tmux
+      # on macOS /bin/bash is the system's bash 3.2
+      - run: /bin/bash test/shell/test_hpt.sh /bin/bash
       - run: zsh test/shell/test_hpt.sh zsh
+      - run: fish test/shell/test_hpt.fish
+      - name: Pester (PowerShell 7)
+        shell: pwsh
+        run: |
+          Install-Module Pester -MinimumVersion 5.5 -Force -Scope CurrentUser -SkipPublisherCheck
+          Invoke-Pester test/shell/hpt.Tests.ps1 -CI
       - name: Installer (Linux, clean HOME, fake release)
         if: runner.os == 'Linux'
         run: bash test/linux/installer_test.sh
@@ -54,15 +64,29 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Git Bash
+        shell: bash
+        env:
+          MSYSTEM: MINGW64 # as the Git Bash window sets it
+        run: bash test/shell/test_hpt.sh bash
       - name: Pester (PowerShell 7)
         shell: pwsh
         run: |
           Install-Module Pester -MinimumVersion 5.5 -Force -Scope CurrentUser -SkipPublisherCheck
           Invoke-Pester test/shell/hpt.Tests.ps1 -CI
+      - name: Pester (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null
+          Install-Module Pester -MinimumVersion 5.5 -Force -Scope CurrentUser -SkipPublisherCheck
+          Import-Module Pester -MinimumVersion 5.5
+          Invoke-Pester test/shell/hpt.Tests.ps1 -CI
       - name: Installer (PowerShell 7 and Windows PowerShell 5.1)
         shell: pwsh
         run: |
           pwsh -File test/windows/installer_test.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           powershell -File test/windows/installer_test.ps1
       - name: Task Scheduler service
         shell: pwsh
