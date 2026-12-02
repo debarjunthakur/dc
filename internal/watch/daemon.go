@@ -134,9 +134,12 @@ func (d *Daemon) loop(ctx context.Context, batches <-chan []string, l net.Listen
 }
 
 func (d *Daemon) catchUp(ctx context.Context) {
+	start := time.Now()
 	d.watchAll(d.entries()) // watch the cached folders first, then rescan to catch what changed while we were down
+	d.Logf("watching the cached folders took %s", time.Since(start).Round(time.Millisecond))
 	if ctx.Err() == nil {
 		d.rescan()
+		d.Logf("start-up rescan finished after %s", time.Since(start).Round(time.Millisecond))
 	}
 }
 
@@ -155,6 +158,12 @@ func (d *Daemon) rescan() {
 
 // apply handles one debounced batch of changed paths.
 func (d *Daemon) apply(paths []string) {
+	start := time.Now()
+	defer func() {
+		if took := time.Since(start); took > 250*time.Millisecond {
+			d.Logf("slow change batch: %d paths took %s", len(paths), took.Round(time.Millisecond))
+		}
+	}()
 	var subtrees, found []string
 	for _, p := range prune(paths) {
 		if p == Overflow {
