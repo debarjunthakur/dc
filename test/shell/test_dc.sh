@@ -50,7 +50,7 @@ check "dc .. is a literal path" "$FX" "$(in_shell 'dc ..; pwd -W 2>/dev/null || 
 check "dc ../.. is cd ../.." "$TT" "$(in_shell 'dc ../..; pwd -W 2>/dev/null || pwd' | tail -1)"
 check "dc ~ goes home" "$(norm "$HOME")" "$(in_shell 'dc ~; pwd -W 2>/dev/null || pwd' | tail -1)"
 check "dc - goes back like cd -" "$FX/plain" "$(in_shell 'dc ..; dc -; pwd -W 2>/dev/null || pwd' | tail -1)"
-check "dc -P .. passes the option to cd" "$FX" "$(in_shell 'dc -P ..; pwd -W 2>/dev/null || pwd' | tail -1)"
+check "dc -P .. passes the option to cd (symlinks resolved)" "$(cd "$FX" && pwd -P)" "$(in_shell 'dc -P ..; pwd -P' | tail -1)"
 check "dc -- .. like cd -- .." "$FX" "$(in_shell 'dc -- ..; pwd -W 2>/dev/null || pwd' | tail -1)"
 check "dc . stays put" "$FX/plain" "$(in_shell 'dc .; pwd -W 2>/dev/null || pwd' | tail -1)"
 check "path with a slash skips the index" "$FX/plain/later" "$(in_shell 'dc ./later; pwd -W 2>/dev/null || pwd' | tail -1)"
