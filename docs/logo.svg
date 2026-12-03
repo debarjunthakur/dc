@@ -1,12 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="hpt">
-  <rect width="256" height="256" rx="56" fill="#0f172a"/>
-  <g fill="none" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke="#34d399" d="M34 106l22 22-22 22"/>
-    <g stroke="#f8fafc">
-      <path d="M80 74v76M80 122c4-10 10-16 18-16 10 0 15 7 15 18v26"/>
-      <path d="M135 106v78"/>
-      <circle cx="157" cy="128" r="22"/>
-      <path d="M204 82v54c0 9 5 14 14 14h3M193 106h26"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="hpt, with a hopping bunny">
+  <rect width="512" height="512" rx="112" fill="#ffffff"/>
+  <!-- hop trail -->
+  <path d="M52 322C62 262 88 226 128 208" fill="none" stroke="#e24e2a" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 30"/>
+  <!-- bunny, mid-leap -->
+  <g fill="#111111">
+    <ellipse cx="270" cy="112" rx="20" ry="66" transform="rotate(-48 270 112)"/>
+    <ellipse cx="305" cy="99" rx="21" ry="68" transform="rotate(-20 305 99)"/>
+    <circle cx="150" cy="248" r="27"/>
+    <ellipse cx="242" cy="230" rx="94" ry="60" transform="rotate(-24 242 230)"/>
+    <ellipse cx="344" cy="179" rx="55" ry="46" transform="rotate(14 344 179)"/>
+    <ellipse cx="201" cy="262" rx="52" ry="39" transform="rotate(-30 201 262)"/>
+    <path d="M196 288L132 314M296 232L362 262" fill="none" stroke="#111111" stroke-width="28" stroke-linecap="round"/>
   </g>
+  <ellipse cx="305" cy="99" rx="8" ry="45" transform="rotate(-20 305 99)" fill="#e24e2a"/>
+  <circle cx="362" cy="169" r="8" fill="#ffffff"/>
+  <circle cx="396" cy="190" r="8" fill="#e24e2a"/>
+  <!-- wordmark, as in the demo video: hpt and an orange dot -->
+  <g fill="none" stroke="#111111" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M153 346v100M153 404c4-13 14-20 26-20 15 0 22 10 22 25v37"/>
+    <path d="M235 386v94"/>
+    <circle cx="264" cy="415" r="29"/>
+    <path d="M327 360v67c0 13 8 19 20 19h4M314 386h35"/>
+  </g>
+  <circle cx="386" cy="441" r="16" fill="#e24e2a"/>
 </svg>

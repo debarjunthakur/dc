@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.svg" alt="hpt logo" width="128" height="128"></p>
+<p align="center"><img src="docs/logo.svg" alt="hpt logo: a hopping bunny" width="180" height="180"></p>
 
 # hpt
 
