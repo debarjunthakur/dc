@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" alt="hpt logo" width="128" height="128"></p>
+
 # hpt
 
 Type a project's name from anywhere and you are back in your coding agent.
