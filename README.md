@@ -9,7 +9,7 @@ hpt resume api web infra    # all three back, one tab each
 hpt claude api web infra    # or three new sessions, one tab each
 ```
 
-<!-- Demo GIF goes here (docs/demo.gif): hpt resume api web infra from a freshly opened terminal. -->
+![hpt jumping to folders by name, opening one in VS Code, and bringing back three agent sessions in a tab each](docs/demo.gif)
 
 It is also a quick way to move around:
 
