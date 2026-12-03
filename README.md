@@ -10,7 +10,6 @@ hpt claude api web infra    # or three new sessions, one tab each
 ```
 
 <!-- Demo GIF goes here (docs/demo.gif): hpt resume api web infra from a freshly opened terminal. -->
-> _Demo GIF coming soon._
 
 It is also a quick way to move around:
 
