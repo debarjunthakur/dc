@@ -172,6 +172,21 @@ Copy-Item (Join-Path $stub 'dc-helper.exe') $env:DC_INSTALL_DIR
 $out = Installer @('-Update')
 Check ($out -match 'renamed to hpt') '-Update on an old dc install says to run the installer' $out
 
+Write-Host '== installer: started from PowerShell 7 through another program =='
+# Windows PowerShell then inherits 7's module path (hpt --update from Git Bash does this)
+$seven = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($seven) {
+    $s = New-Sandbox
+    $saved = $env:PSModulePath
+    $env:PSModulePath = (& $seven.Source -NoProfile -Command '$PSHOME') + '\Modules;' + $saved
+    $ErrorActionPreference = 'Continue'
+    $out = cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -File `"$root\install\install.ps1`" -Auto -Yes -NoService 2>&1" | Out-String
+    $ErrorActionPreference = 'Stop'
+    $env:PSModulePath = $saved
+    Check (Test-Path "$($env:HPT_INSTALL_DIR)\hpt-helper.exe") 'Windows PowerShell still installs' $out
+    $null = Installer @('-Uninstall', '-Yes')
+} else { Write-Host '  skipped: PowerShell 7 not installed' }
+
 Write-Host '== installer: safety =='
 $s = New-Sandbox
 $bad = Join-Path $rel 'checksums.txt'

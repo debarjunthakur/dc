@@ -16,6 +16,11 @@ param([switch]$Auto, [switch]$Manual, [switch]$Uninstall, [switch]$Yes, [switch]
 $HptState = @{ Mode = ''; Steps = @(); Helper = ''; Migrate = $false }
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+# Windows PowerShell started from PowerShell 7 through another program (Git Bash, say) inherits 7's
+# module path and then cannot load its own modules.
+if ($PSVersionTable.PSVersion.Major -le 5) {
+    $env:PSModulePath = @($env:PSModulePath -split ';' | Where-Object { $_ -notmatch '\\PowerShell\\|Microsoft\.PowerShell_' }) -join ';'
+}
 
 $Repo = if ($env:HPT_REPO) { $env:HPT_REPO } else { 'debarjunthakur/hpt' }
 $Base = if ($env:HPT_BASE_URL) { $env:HPT_BASE_URL }

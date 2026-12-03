@@ -6,6 +6,7 @@ Describe 'hpt.ps1' {
         $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
         $script:tmp = Join-Path ([IO.Path]::GetTempPath()) ("hpt-pester-" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $script:tmp | Out-Null
+        if ($env:OS -ne 'Windows_NT') { $script:tmp = (& realpath $script:tmp) } # macOS: /var is a symlink
         $exe = if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'hpt-helper.exe' } else { 'hpt-helper' }
         if ($env:OS -eq 'Windows_NT') { $env:GOARCH = 'amd64' } # the local Go may be 32-bit
         Push-Location $root
@@ -43,6 +44,8 @@ Describe 'hpt.ps1' {
         # Runs a command in a fresh PowerShell that believes it is interactive, with these lines typed
         # on its input: hpt-helper asks its questions for real. Returns what was printed and where it ended.
         function Invoke-Typed([string]$Command, [string[]]$Lines = @('')) {
+            # hpt asks on stderr; under 'Stop' (as CI runs) Windows PowerShell would take 2>&1 for a failure
+            $ErrorActionPreference = 'Continue'
             $code = ". '$script:source'; function Test-HptInteractive { `$true }; Set-Location -LiteralPath '$(Join-Path $script:fx 'plain')'; $Command; 'HERE=' + (Get-Location).ProviderPath"
             $text = (($Lines -join "`n") + "`n") | & (Get-Process -Id $PID).Path -NoProfile -Command $code 2>&1 | Out-String -Width 1000
             return [pscustomobject]@{ Text = $text; Here = [regex]::Match($text, 'HERE=([^\r\n]*)').Groups[1].Value }
