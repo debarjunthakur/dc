@@ -158,3 +158,13 @@ func TestNumberedPrompt(t *testing.T) {
 		t.Fatalf("%d %t %q", i, ok, out.String())
 	}
 }
+
+// Windows PowerShell 5.1 with a UTF-8 console starts piped input with a byte-order mark.
+func TestReadLineDropsByteOrderMark(t *testing.T) {
+	r := strings.NewReader(string(rune(0xfeff)) + "2\r\ny\n")
+	for _, want := range []string{"2", "y"} {
+		if got, ok := ReadLine(r); !ok || got != want {
+			t.Errorf("got %q %t, want %q", got, ok, want)
+		}
+	}
+}

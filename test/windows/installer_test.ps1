@@ -191,7 +191,7 @@ Write-Host '== installer: safety =='
 $s = New-Sandbox
 $bad = Join-Path $rel 'checksums.txt'
 $good = Get-Content $bad
-Set-Content $bad ($good | ForEach-Object { '0' + $_.Substring(1) })
+Set-Content $bad ($good | ForEach-Object { '00000000' + $_.Substring(8) })
 $out = Installer @('-Auto', '-Yes', '-NoService')
 Check ($out -match 'checksum mismatch') 'aborts on checksum mismatch' $out
 Check (-not (Test-Path "$($env:HPT_INSTALL_DIR)\hpt-helper.exe")) 'nothing installed after mismatch' ''

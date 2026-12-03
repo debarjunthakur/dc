@@ -123,7 +123,7 @@ case $out in *"run the installer without --update"*) ok "--update needs an insta
 echo "== installer: safety =="
 newhome
 cp "$REL/release/checksums.txt" "$REL/good.txt"
-sed -i 's/^./0/' "$REL/release/checksums.txt"
+sed -i -E 's/^[0-9a-f]{8}/00000000/' "$REL/release/checksums.txt"
 out=$(install_pty "" a y)
 case $out in *"checksum mismatch"*) ok "aborts on checksum mismatch" ;; *) bad "mismatch not detected" "$out" ;; esac
 [ ! -e "$HOME/.local/bin/hpt-helper" ] && ok "nothing installed after mismatch" || bad "installed despite mismatch"

@@ -12,6 +12,8 @@ import (
 // for the next question, or for the tool that runs next. ok is false on end of input.
 func ReadLine(r io.Reader) (line string, ok bool) {
 	var b []byte
+	// Windows PowerShell with a UTF-8 console starts piped input with a byte-order mark.
+	defer func() { line = strings.TrimPrefix(line, string(rune(0xfeff))) }()
 	one := make([]byte, 1)
 	for {
 		n, err := r.Read(one)
